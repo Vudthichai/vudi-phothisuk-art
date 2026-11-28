@@ -55,6 +55,8 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
   const payments = new Map();
   const drafts = new Map();
   const draftCalls = [];
+  const purchases = [];
+  let analyticsDown = false;
   let submits = 0;
   let failDraft = false;
   let served = 0;
@@ -79,6 +81,7 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
     async list({ prefix }) {
       return { blobs: [...records.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })) };
     },
+    async get(id) { return records.get(id)?.data ?? null; },
     async getWithMetadata(id) { return structuredClone(records.get(id) ?? null); },
     async setJSON(id, data, { onlyIfNew, onlyIfMatch } = {}) {
       const previous = records.get(id);
@@ -104,6 +107,12 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
   const fetcher = async (address, init) => {
     const url = new URL(address);
     const body = init.body && JSON.parse(init.body);
+    if (url.hostname === 'www.google-analytics.com') {
+      assert.equal(url.pathname, '/mp/collect');
+      purchases.push(body);
+      if (analyticsDown) throw new Error('mock analytics timeout');
+      return new Response(null, { status: 204 });
+    }
     if (url.hostname === 'connect.squareup.com') {
       assert.equal(init.headers.Authorization, 'Bearer fixture');
       if (url.pathname === '/v2/online-checkout/payment-links') {
@@ -211,7 +220,7 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
     const response = await post('review', input, headers);
     if (!response.ok) return response;
     const { reviewId } = await response.json();
-    return post('checkout', { reviewId, invite: input.invite, shippingCents: 1, totalCents: 1, quantity: 1000 }, headers);
+    return post('checkout', { reviewId, invite: input.invite, analytics: input.analytics, shippingCents: 1, totalCents: 1, quantity: 1000 }, headers);
   }
   function pay(orderId, options = {}) {
     const id = 'payment-' + orderId;
@@ -226,6 +235,7 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
   };
   const admin = input => post('admin', input, { Authorization: 'Bearer ' + env.STUDIO_ADMIN_TOKEN });
   return {
+    purchases, breakAnalytics: () => { analyticsDown = true; },
     records, orders, drafts, draftCalls, pay, notify, post, purchase, request, admin, submits: () => submits,
     masters, image, served: () => served, download: (url, method = 'GET') => handler(new Request(url, { method }), deployContext),
     status: () => handler(new Request(endpoint + 'status'), deployContext), diagnostics, providerDiagnostics,
@@ -1011,4 +1021,61 @@ test('private preflight logs distinguish Prodigi v5 catalogue 401 from v4 quote 
     assert.deepEqual([...new Set(f.providerDiagnostics)].sort(), expected.sort());
     assert.equal(f.orders.size + f.drafts.size + f.submits(), 0);
   }
+});
+
+const analyticsConsent = { token: 'ab'.repeat(16), clientId: '12345.67890', sessionId: 12345 };
+
+test('only verified paid orders emit a minimal GA4 purchase, once across concurrent webhooks', async () => {
+  const f = fixture({ GA4_MEASUREMENT_PROTOCOL_SECRET: 'mock-secret' });
+  const { orderId } = await (await f.purchase(customer({ analytics: analyticsConsent }))).json();
+  const id = f.pay(orderId, { status: 'FAILED' });
+  assert.equal((await f.notify(id)).status, 200);
+  assert.equal(f.purchases.length, 0);
+  f.pay(orderId);
+  const outcomes = await Promise.all([f.notify(id), f.notify(id)]);
+  assert(outcomes.every(result => result.ok));
+  assert.equal(f.drafts.size, 1);
+  assert.equal(f.purchases.length, 1);
+  const payload = f.purchases[0];
+  assert.equal(payload.client_id, '12345.67890');
+  const event = payload.events[0];
+  assert.equal(event.name, 'purchase');
+  assert.match(event.params.transaction_id, /^studio-[a-f0-9]{64}$/);
+  assert.deepEqual(event.params.items, [{ item_id: 'mother-nature', item_name: 'Mother Nature',
+    item_variant: '9x12', quantity: 1, price: 45 }]);
+  assert.equal(event.params.value, 45);
+  assert.equal(event.params.shipping, 7.99);
+  assert.equal(event.params.tax, 3.71);
+  assert.equal(event.params.currency, 'USD');
+  assert.doesNotMatch(JSON.stringify(payload), /sandbox-buyer|Test Street|order-1|mock-secret/);
+});
+
+test('missing or withdrawn consent produces no Google purchase and does not block drafts', async () => {
+  const f = fixture({ GA4_MEASUREMENT_PROTOCOL_SECRET: 'mock-secret' });
+  const withdraw = await f.post('analytics-withdraw', { token: analyticsConsent.token }, { Origin: base });
+  assert.equal(withdraw.status, 200);
+  for (const analytics of [undefined, analyticsConsent, { ...analyticsConsent, clientId: 'personal@example.com' }]) {
+    const { orderId } = await (await f.purchase(customer({ analytics }))).json();
+    assert.equal((await f.notify(f.pay(orderId))).status, 200);
+  }
+  assert.equal(f.drafts.size, 3);
+  assert.equal(f.purchases.length, 0);
+});
+
+test('Google failures cannot block fulfillment and supplier failures do not hide verified purchases', async () => {
+  const f = fixture({ GA4_MEASUREMENT_PROTOCOL_SECRET: 'mock-secret' });
+  f.breakAnalytics();
+  const { orderId } = await (await f.purchase(customer({ analytics: analyticsConsent }))).json();
+  const id = f.pay(orderId);
+  assert.equal((await f.notify(id)).status, 200);
+  assert.equal((await f.notify(id)).status, 200);
+  assert.equal(f.drafts.size, 1);
+  assert.equal(f.purchases.length, 1);
+
+  const g = fixture({ GA4_MEASUREMENT_PROTOCOL_SECRET: 'mock-secret' });
+  g.setFailDraft(true);
+  const second = await (await g.purchase(customer({ analytics: analyticsConsent }))).json();
+  assert.equal((await g.notify(g.pay(second.orderId))).status, 502);
+  assert.equal(g.drafts.size, 0);
+  assert.equal(g.purchases.length, 1);
 });

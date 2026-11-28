@@ -113,6 +113,7 @@ else{
  el<HTMLImageElement>('ar-target-preview').src=experience.targetImage;
  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){start.disabled=true;el('ar-support').textContent='AR needs HTTPS and camera access. Open this certificate in Safari or Chrome, or continue without AR.';}
 }
+let analyticsFound = false;
 async function launch(){
  if(!experience||start.disabled)return;
  const request=++generation;abort=new AbortController();start.disabled=true;intro.hidden=true;root.dataset.state='permission';notice('Allow camera access when your browser asks.');retry.hidden=true;
@@ -121,6 +122,7 @@ async function launch(){
   if(request!==generation)return;
   const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}});
   if(request!==generation){acquired.getTracks().forEach(t=>t.stop());return;}
+  if(window.parent!==window)window.parent.postMessage({type:'vpa-ar-camera-start'},location.origin);
   stream=acquired;video.srcObject=stream;video.muted=true;video.playsInline=true;surface.hidden=false;
   await video.play();if(request!==generation)return;video.width=video.videoWidth;video.height=video.videoHeight;
   root.dataset.state='preparing';notice(tigerRecognition?'Preparing image recognition…':'Preparing your sculpture…');prepareTimer=window.setTimeout(()=>fail('AR took too long to start. Please try again.'),30000);
@@ -133,6 +135,8 @@ async function launch(){
     clearTimeout(lossNoticeTimer);
     retry.hidden=true;
     root.dataset.tracking='found';
+    if(!analyticsFound && window.parent!==window)window.parent.postMessage({type:'vpa-ar-target-found'},location.origin);
+    analyticsFound = true;
     record.disabled=false;
     if(reviewMode){
      if(!hasTracked||hubLossShown)notice((hasTracked?'Reacquired · ':'Tracking · ')+experience.certificateLabel,true);

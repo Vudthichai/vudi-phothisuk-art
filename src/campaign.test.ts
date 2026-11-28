@@ -19,3 +19,15 @@ describe('approved non-personal campaign convention', () => {
     expect(JSON.stringify(result)).not.toMatch(/private|secret|gclid|fbclid|utm_term/);
   });
 });
+
+it.each([
+  ['instagram', 'social'], ['tiktok', 'social'], ['email', 'email'],
+  ['exhibition', 'qr'], ['affiliate', 'referral'], ['retail-partner', 'referral'],
+])('accepts approved %s city campaigns without accepting personal tags', (source, medium) => {
+  const query = `?utm_source=${source}&utm_medium=${medium}&utm_campaign=forest-flowers-2026-pittsburgh`;
+  expect(approvedCampaign(query)).toEqual({
+    campaign_source: source, campaign_medium: medium, campaign_name: 'forest-flowers-2026-pittsburgh',
+  });
+  expect(approvedCampaign(query + '&utm_content=customer-123')).toBeNull();
+  expect(approvedCampaign(query.replace('pittsburgh', 'jane-smith'))).toBeNull();
+});

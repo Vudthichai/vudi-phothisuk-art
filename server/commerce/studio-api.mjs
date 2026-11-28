@@ -1,3 +1,4 @@
+import { purchaseConsent } from './studio-analytics.mjs';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { decryptRecipient, encryptRecipient, equal, fileIdentity, fulfillmentDetails, selection, StudioError, validId } from './studio-config.mjs';
 
@@ -333,7 +334,7 @@ function squareOrderFor(config, selected) {
   };
 }
 
-export function studioService(config, store, { square, prodigi, quote: requestQuote, quoteOrder, census }, artworkStore) {
+export function studioService(config, store, { square, prodigi, quote: requestQuote, quoteOrder, census }, artworkStore, onVerifiedPurchase = () => {}) {
   async function enabled() {
     if (!config.destinationQuotes && !Object.keys(config.destinations).length) return false;
     const gate = await store.getWithMetadata(pauseKey, { type: 'json', consistency: 'strong' });
@@ -478,7 +479,8 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       taxCents: tax.amount, totalCents: savedReview.totalCents, approvedSupplierCents: selected.approvedSupplierCents,
       supplierQuoteCents: selected.supplierQuoteCents,
       lineName, version: 2, recipientBox: encryptRecipient(recipient, link.order_id, config.dataKey),
-      sku, fileIdentity: fileIdentity(file), state: 'awaiting_payment', createdAt: now(),
+      sku, fileIdentity: fileIdentity(file),
+      ...(config.purchaseAnalytics && input.analytics && { analytics: purchaseConsent(input.analytics) }), state: 'awaiting_payment', createdAt: now(),
     };
     checkOrder(order, record, config.locationId);
     const created = await store.setJSON(orderKey(record.orderId), record, { onlyIfNew: true });
@@ -512,7 +514,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     return payment;
   }
 
-  async function draft(id) {
+  async function draft(id, reportPurchase = false) {
     if (!validId(id)) throw new StudioError(400, 'Invalid Square payment ID.');
     const payment = await verifiedPayment(id);
     if (!payment || !validId(payment.order_id)) return { ignored: true };
@@ -523,14 +525,22 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
         !isMoney(payment.total_money, record.totalCents) || (record.paymentId && record.paymentId !== id)) {
       throw new Error('Square payment mismatch');
     }
+    const analyticsEligible = reportPurchase && config.purchaseAnalytics && record.analytics?.expires > Date.now();
+    const verifyOrder = async () => {
+      const { order } = await square('/orders/' + record.orderId);
+      checkOrder(order, record, config.locationId);
+    };
+    if (analyticsEligible) {
+      await verifyOrder();
+      onVerifiedPurchase(record);
+    }
     if (record.prodigiId) return { state: record.state };
     if (record.totalCents > config.maxCustomerCents || record.approvedSupplierCents > config.maxCostCents) {
       throw new StudioError(409, 'The order exceeds the current spending limits.');
     }
     const details = fulfillmentDetails(record, config);
     await requireArtwork(details.artwork);
-    const { order } = await square('/orders/' + record.orderId);
-    checkOrder(order, record, config.locationId);
+    if (!analyticsEligible) await verifyOrder();
     await requireEnabled();
 
     if (!record.paymentId) {
@@ -583,7 +593,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     if (!Number.isFinite(age) || age < -5 * 60000 || age > 72 * 3600000) return { ignored: true };
     if (event.merchant_id !== config.merchantId || !['payment.created', 'payment.updated'].includes(event.type) ||
       event.data?.object?.payment?.status !== 'COMPLETED') return { ignored: true };
-    return draft(event.data.object.payment.id);
+    return draft(event.data.object.payment.id, true);
   }
 
   async function admin(input) {

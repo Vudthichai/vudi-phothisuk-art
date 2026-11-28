@@ -120,3 +120,50 @@ it('does not configure attribution for personal or unapproved UTM values', async
   expect(JSON.stringify(commands())).not.toMatch(/jane-smith/);
   expect(commands().find(c => c[0] === 'config')![2]).toMatchObject({ campaign_source: '', campaign_medium: '', campaign_name: '', campaign_content: '', campaign_id: '', campaign_term: '' });
 });
+
+it('instruments commerce and certificate actions only with analytics consent', async () => {
+  await setup('/studio-editions/mother-nature/');
+  const { trackPrint, trackCertificate } = await import('./analytics/tracker');
+  fireEvent.click(screen.getByRole('button', { name: 'Decline analytics' }));
+  trackPrint('select_print_size', 'mother-nature', 'Mother Nature', '12x16', 9500);
+  expect(events('view_item')).toHaveLength(0);
+  expect(events('select_print_size')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Analytics preferences' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Accept analytics' }));
+  expect(events('view_item')).toHaveLength(1);
+  trackPrint('select_print_size', 'mother-nature', 'Mother Nature', '12x16', 9500);
+  trackPrint('begin_checkout', 'mother-nature', 'Mother Nature', '12x16', 9500,
+    { shippingCents: 1285, taxCents: 755 });
+  expect(events('select_print_size')).toHaveLength(1);
+  expect(events('begin_checkout')[0][2]).toMatchObject({
+    value: 95, shipping: 12.85, tax: 7.55, currency: 'USD',
+    items: [{ item_id: 'mother-nature', item_variant: '12x16', quantity: 1, price: 95 }],
+  });
+  trackCertificate('ar_target_found', 'mother-nature');
+  trackCertificate('ar_target_found', 'private@example.com');
+  expect(events('ar_target_found')).toHaveLength(1);
+});
+
+it('withdraws the order consent token without sending browser identifiers', async () => {
+  await setup('/studio-editions/mother-nature/');
+  const tracker = await import('./analytics/tracker');
+  expect(await tracker.checkoutAnalytics()).toBeUndefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Accept analytics' }));
+  fireEvent.load(document.getElementById('vpa-google-tag')!);
+  window.gtag = (...args) => {
+    if (args[0] === 'get') (args[3] as (value: unknown) => void)(args[2] === 'client_id' ? '123.456' : '42');
+  };
+  const fetcher = vi.fn().mockResolvedValue({ ok: true });
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    const context = await tracker.checkoutAnalytics();
+    expect(context).toMatchObject({ clientId: '123.456', sessionId: 42 });
+    fireEvent.click(screen.getByRole('button', { name: 'Analytics preferences' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decline analytics' }));
+    expect(await tracker.checkoutAnalytics()).toBeUndefined();
+    expect(fetcher.mock.calls[0][0]).toBe('/api/studio-print/analytics-withdraw');
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ token: context?.token });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -1,10 +1,11 @@
+import { studioArtwork, studioEditionFor, studioSizes } from '../studio/editions';
 import { landingCampaign } from './campaign';
 import { metadata, findPage } from '../seo/catalog';
 import { collections } from '../data';
 import { forestCollection } from '../forest/collection';
 import { measurementId, productionEligible, privacySignal } from './config';
 
-type Parameters = Record<string, string | boolean>;
+type Parameters = Record<string, unknown>;
 type Command = unknown[];
 declare global {
   interface Window {
@@ -67,6 +68,7 @@ function initialize(path: string) {
 export function setTrackingConsent(granted: boolean) {
   allowed = granted && productionEligible() && !privacySignal();
   if (!allowed) {
+    withdrawPurchaseConsent();
     window[disabledKey] = true;
     if (initialized) {
       // Discard unsent manual events if consent is withdrawn while the tag is still loading.
@@ -89,7 +91,9 @@ export function setTrackingConsent(granted: boolean) {
 }
 function enabled() { return allowed && productionEligible() && !privacySignal(); }
 function emit(name: string, params: Parameters) {
-  if (enabled()) command('event', name, { ...params, send_to: measurementId });
+  try {
+    if (enabled()) command('event', name, { ...params, send_to: measurementId });
+  } catch { /* Analytics must never interrupt the interaction. */ }
 }
 export function trackRoute(path: string) {
   if (!enabled()) return;
@@ -108,6 +112,12 @@ export function trackRoute(path: string) {
   lastPath = identity.page.path;
   previousUrl = data.url;
   emit('page_view', { page_location: data.url, page_title: data.title, page_referrer: referrer });
+  const segments = identity.page.path.split('/').filter(Boolean);
+  const print = segments[0] === 'studio-editions' && segments.length === 2 ? studioEditionFor(segments[1]) : undefined;
+  if (print) {
+    const size = studioSizes[0];
+    trackPrint('view_item', print.artworkId, studioArtwork(print).title, size.id, size.priceCents);
+  }
   if (identity.art && identity.collection) emit('artwork_view', { artwork_id: identity.art.id, collection_id: identity.collection.slug });
   else if (identity.collection) emit('collection_view', { collection_id: identity.collection.slug });
   else if (identity.page.path === '/exhibitions/') emit('exhibition_interest', { exhibition_id: 'forest-and-flowers-2026-12-05', interest_action: 'view' });
@@ -117,4 +127,58 @@ export function trackInquiry(artworkPath: string, sourcePath: string) {
   const source = findPage(sourcePath);
   if (!source || !art?.art || !art.collection) return;
   emit('artwork_inquiry_click', { artwork_id: art.art.id, collection_id: art.collection.slug, source_page: source.path });
+}
+
+const purchaseTokenKey = 'vpa.analytics-purchase-token.v1';
+const withdrawalKey = 'vpa.analytics-purchase-withdrawal.v1';
+
+function withdrawPurchaseConsent() {
+  if (!productionEligible()) return;
+  try {
+    const token = localStorage.getItem(purchaseTokenKey) ?? localStorage.getItem(withdrawalKey);
+    if (!token) return;
+    localStorage.setItem(withdrawalKey, token);
+    localStorage.removeItem(purchaseTokenKey);
+    void fetch('/api/studio-print/analytics-withdraw', {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+    }).then(response => {
+      if (response.ok && localStorage.getItem(withdrawalKey) === token) localStorage.removeItem(withdrawalKey);
+    }).catch(() => {});
+  } catch { /* No purchase context is collected without storage. */ }
+}
+
+export async function checkoutAnalytics() {
+  if (!enabled() || !tagLoaded) return;
+  const read = (field: string) => new Promise<unknown>(resolve => command('get', measurementId, field, resolve));
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const [clientId, session] = await Promise.race([
+      Promise.all([read('client_id'), read('session_id')]),
+      new Promise<[]>(resolve => { timeout = setTimeout(() => resolve([]), 200); }),
+    ]);
+    const sessionId = typeof session === 'string' && /^\d+$/.test(session) ? Number(session) : session;
+    if (!enabled() || typeof clientId !== 'string' || !/^\d{1,15}\.\d{1,15}$/.test(clientId) ||
+        typeof sessionId !== 'number' || !Number.isSafeInteger(sessionId) || sessionId <= 0 ||
+        localStorage.getItem(withdrawalKey)) return;
+    const token = localStorage.getItem(purchaseTokenKey) ??
+      Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(purchaseTokenKey, token);
+    return { token, clientId, sessionId };
+  } catch { return; }
+  finally { clearTimeout(timeout); }
+}
+
+export function trackPrint(event: 'view_item' | 'select_print_size' | 'begin_checkout',
+  artwork: string, title: string, size: string, cents: number, totals?: { shippingCents: number; taxCents: number }) {
+  emit(event, {
+    currency: 'USD', value: cents / 100,
+    ...(event === 'begin_checkout' && { transport_type: 'beacon' }),
+    ...(totals && { shipping: totals.shippingCents / 100, tax: totals.taxCents / 100 }),
+    items: [{ item_id: artwork, item_name: title, item_variant: size, quantity: 1, price: cents / 100 }],
+  });
+}
+
+export function trackCertificate(event: 'coa_record_open' | 'ar_launch' | 'ar_camera_start' | 'ar_target_found', artwork: string) {
+  if (forestCollection.artworks.some(entry => entry.id === artwork)) emit(event, { artwork_id: artwork });
 }

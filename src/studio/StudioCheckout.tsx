@@ -1,3 +1,4 @@
+import { checkoutAnalytics, trackPrint } from '../analytics/tracker';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { StudioSize } from './editions';
@@ -45,7 +46,7 @@ export function useStudioCheckout(allowInvite = true) {
   return access;
 }
 
-export function StudioCheckout({ artwork, size, invite }: { artwork: string; size: StudioSize; invite?: string }) {
+export function StudioCheckout({ artwork, title, size, invite }: { artwork: string; title: string; size: StudioSize; invite?: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [quote, setQuote] = useState<(CheckoutReview & { size: string }) | null>(null);
@@ -67,10 +68,11 @@ export function StudioCheckout({ artwork, size, invite }: { artwork: string; siz
     setPending(true);
     setError('');
     try {
+      const analytics = currentQuote && !invite ? await checkoutAnalytics() : undefined;
       const response = await fetch(endpoint + (currentQuote ? '/checkout' : '/review'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...(currentQuote ? { reviewId: currentQuote.reviewId } : details), invite }),
+        body: JSON.stringify({ ...(currentQuote ? { reviewId: currentQuote.reviewId, analytics } : details), invite }),
       });
       if (response.status === 429) {
         setError('Too many requests. Wait a minute and try again.');
@@ -90,6 +92,7 @@ export function StudioCheckout({ artwork, size, invite }: { artwork: string; siz
       const checkout = new URL(result.url);
       if (checkout.origin !== 'https://square.link' || checkout.username || checkout.password ||
           !/^\/u\/[a-z\d_-]+$/i.test(checkout.pathname)) throw new Error('Unexpected checkout destination');
+      if (!invite) trackPrint('begin_checkout', artwork, title, size.id, currentQuote.printCents, currentQuote);
       window.location.assign(checkout.href);
     } catch {
       setError('Checkout is unavailable. Please try again.');
