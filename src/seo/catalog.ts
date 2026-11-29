@@ -21,7 +21,7 @@ const page = (path: string, name: string, description: string, extra: Partial<Se
 export const pages: SeoPage[] = [
   page('/', 'Home', 'Make some art today. Explore dimensional mixed-media paintings and the stories behind the work of Vudi Phothisuk.'),
   page('/collections', 'Collections', 'Explore the collections of Vudi Phothisuk Art.'),
-  page('/available-art', informationPages['available-art'].title, informationPages['available-art'].description),
+  page('/available-art', informationPages['available-art'].title, 'Explore original paintings and shop individual made-to-order Studio Prints by Vudi Phothisuk.'),
   page('/about', 'About', 'Meet Vudi Phothisuk, explore his sculptural mixed-media process, and get in touch about artwork, commissions, or exhibitions.', { legacy:'/contact' }),
   page('/exhibitions', 'Forest & Flowers — Exhibitions', informationPages.exhibitions.description, { graph: [{
     '@type': 'ExhibitionEvent', '@id': `${site}/exhibitions/#event`, name: 'Forest & Flowers',
@@ -56,7 +56,7 @@ for (const collection of collections) {
       images: [art.image], graph: [artwork], legacy: art.sourceUrl ? new URL(art.sourceUrl).pathname : undefined,
     }));
   }
-  pages.push(page(base, collection.name, collection.summary, { images: works.map(art => art.image), graph: [{
+  pages.push(page(base, collection.name, forest ? 'Explore Vudi Phothisuk’s Forest & Flowers originals and shop individual made-to-order Studio Prints online.' : collection.summary, { images: works.map(art => art.image), graph: [{
     '@type': 'CollectionPage', '@id': absolute(canonicalPath(base)) + '#webpage', url: absolute(canonicalPath(base)), name: collection.name,
     mainEntity: { '@type': 'ItemList', itemListElement: items },
   }] }));
@@ -68,7 +68,7 @@ for (const edition of studioEditions) {
   const image = { src: photo.variants.at(-1)!.src, alt: photo.alt };
   const path = studioProductPath(edition);
   const url = absolute(path);
-  const description = `${art.title}, an unsigned, open-edition Studio Print by Vudi Phothisuk. ${studioSizes.map(size => `${size.label} at ${studioPrice(size.priceCents)}`).join(' or ')}.`;
+  const description = `${art.title}, an unsigned, open-edition Studio Print by Vudi Phothisuk. ${studioSizes.map(size => `${size.label} at ${studioPrice(size.priceCents)}`).join(' or ')}. Made to order.`;
   const groupId = url + '#print';
   const brand = { '@type': 'Brand', name: 'Vudi Phothisuk Art' };
   const source = { '@id': absolute(`/collections/forest-and-flowers/${art.slug}/`) + '#artwork' };
@@ -86,13 +86,13 @@ for (const edition of studioEditions) {
         height: { '@type': 'QuantitativeValue', value: size.height, unitCode: 'INH' },
         isVariantOf: { '@id': groupId }, isRelatedTo: source,
         // Offer the published price without asserting that live checkout is open.
-        offers: { '@type': 'Offer', url, price: (size.priceCents / 100).toFixed(2), priceCurrency: 'USD' },
+        offers: { '@type': 'Offer', url, price: (size.priceCents / 100).toFixed(2), priceCurrency: 'USD', description: studioEditionTerms.ordering },
       })),
     }],
   }));
   printItems.push({'@type':'ListItem',position:printItems.length+1,name:art.title,url});
 }
-pages.push(page(studioBase, 'Forest & Flowers — Studio Editions', `Explore five Forest & Flowers Studio Prints by Vudi Phothisuk, each offered in two sizes.`, {
+pages.push(page(studioBase, 'Forest & Flowers — Studio Editions', 'Shop five individual Forest & Flowers Studio Prints by Vudi Phothisuk. Made to order in two sizes. Collection bundles are coming soon.', {
   images: studioEditions.map(e=>{const p=studioPrimaryImage(e);return {src:p.variants.at(-1)!.src,alt:p.alt};}),
   graph:[{'@type':'CollectionPage','@id':absolute(studioBase+'/')+'#webpage',url:absolute(studioBase+'/'),name:'Studio Editions',mainEntity:{'@type':'ItemList',itemListElement:printItems}}],
 }));

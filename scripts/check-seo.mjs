@@ -107,7 +107,7 @@ test('all five Studio Print pages publish ten priced variants without claiming l
     const url = site + page.path;
     const copy = doc.querySelector('.studio-product-copy').textContent;
     for (const phrase of ['Vudi Phothisuk', 'Unsigned, open-edition', 'Made to order',
-      '9 × 12 inches — $45', '12 × 16 inches — $95', 'subject to checkout availability']) {
+      '9 × 12 inches — $45', '12 × 16 inches — $95', 'check current online ordering availability']) {
       assert(copy.includes(phrase), `Missing ${phrase} on ${page.path}`);
     }
     assert.doesNotMatch(copy, /Coming Soon|Available to order/);
@@ -129,8 +129,25 @@ test('all five Studio Print pages publish ten priced variants without claiming l
       assert.equal(variant.width.unitCode, 'INH');
       assert.equal(variant.height.unitCode, 'INH');
       assert.deepEqual(variant.isVariantOf, { '@id': group['@id'] });
-      assert.deepEqual(variant.offers, { '@type': 'Offer', url, price, priceCurrency: 'USD' });
+      assert.deepEqual(variant.offers, { '@type': 'Offer', url, price, priceCurrency: 'USD', description: 'Made to order. Select a size to check current online ordering availability.' });
       assert(new URL(variant.image).pathname.startsWith('/studio-editions/'));
     }
+  }
+});
+
+test('initial collection pages separate individual shopping links from coming-soon bundles', async () => {
+  for (const path of ['/studio-editions/', '/available-art/', '/collections/forest-and-flowers/']) {
+    const doc = await documentFor({ path });
+    const section = doc.querySelector('.studio-editions');
+    assert.match(section.textContent, /Individual Studio Prints are offered online and made to order/);
+    const links = [...section.querySelectorAll('.studio-shop-link')];
+    assert.equal(links.length, 5);
+    for (const link of links) {
+      assert.match(link.textContent, /^Shop .+ Studio Print$/);
+      assert(pages.some(page => page.path === new URL(link.href, site).pathname));
+      assert.doesNotMatch(link.closest('article').textContent, /coming soon/i);
+    }
+    assert.equal(section.querySelectorAll('.studio-bundle .studio-status').length, 2);
+    for (const label of section.querySelectorAll('.studio-bundle .studio-status')) assert.equal(label.textContent, 'Coming Soon');
   }
 });

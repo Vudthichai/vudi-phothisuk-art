@@ -16,6 +16,7 @@ export const studioEditionTerms = {
   priceCents: studioSizes[0].priceCents,
   currency: 'USD',
   status: 'Made to order',
+  ordering: 'Made to order. Select a size to check current online ordering availability.',
   description: 'Unsigned, open-edition reproduction',
 } as const;
 export type StudioEdition = {
