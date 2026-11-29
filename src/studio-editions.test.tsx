@@ -33,7 +33,7 @@ it('limits individual panels to eligible art and preserves gifted originals as N
       expect(artwork.availability).toBe('not-for-sale');
     }
     expect(view.container.textContent).toContain('Starting at $45—Made to order');
-    expect(screen.getByRole('link',{name:'View Studio Edition'}).getAttribute('href')).toBe(`/studio-editions/${artwork.id}/`);
+    expect(screen.getByRole('link',{name:`Shop ${artwork.title} Studio Print`}).getAttribute('href')).toBe(`/studio-editions/${artwork.id}/`);
     view.unmount();
   }
   const { container } = render(<MemoryRouter><ArtworkStudioEdition artworkId="dragon-lily"/></MemoryRouter>);
