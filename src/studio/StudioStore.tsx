@@ -1,3 +1,4 @@
+import { trackPrint } from '../analytics/tracker';
 import { JunglekeepersText } from '../components/JunglekeepersText';
 import { StudioGiving, StudioGivingSummary } from './StudioGiving';
 import { useState } from 'react';
@@ -34,6 +35,8 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
   const access = useStudioCheckout();
   const checkoutAvailable = access && (!access.invite || (edition.artworkId === 'mother-nature' && size === '9x12'));
   function selectSize(sizeId: string) {
+    const nextSize = studioSizes.find(option => option.id === sizeId);
+    if (nextSize && sizeId !== size) trackPrint('select_print_size', edition.artworkId, artwork.title, sizeId, nextSize.priceCents);
     const current = views[viewIndex];
     const next = studioGallery(edition, sizeId).findIndex(view => view.kind === current.kind && view.label === current.label);
     setSize(sizeId);
@@ -49,7 +52,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
           <summary>Returns policy</summary>
           <p>All Studio Prints are made to order. All sales are final. Returns or exchanges for change of mind are not accepted. If your print arrives damaged, defective, or incorrect, please contact us within 14 days of delivery so we can arrange an appropriate resolution. This policy does not limit your applicable consumer rights.</p>
         </details>
-        {checkoutAvailable && <StudioCheckout artwork={edition.artworkId} size={selected} invite={access.invite}/>}
+        {checkoutAvailable && <StudioCheckout artwork={edition.artworkId} title={artwork.title} size={selected} invite={access.invite}/>}
         <section className="studio-product-description" aria-labelledby="studio-description-title"><h2 id="studio-description-title">About the original painting</h2>{artwork.description.slice(0,2).map(paragraph => <p key={paragraph}><JunglekeepersText text={paragraph}/></p>)}<p>A fine-art reproduction of the original mixed-media painting.</p></section>
         <StudioGiving edition={edition}/>
         <Link className="text-link" to={`/collections/forest-and-flowers/${artwork.slug}/`}>View the original artwork</Link>

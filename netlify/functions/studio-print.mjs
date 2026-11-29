@@ -1,3 +1,4 @@
+import { deliverPurchase, revokePurchaseConsent } from '../../server/commerce/studio-analytics.mjs';
 import { createHash } from 'node:crypto';
 import policy from '../../server/commerce/studio-policy.json' with { type: 'json' };
 import { getStore } from '@netlify/blobs';
@@ -53,12 +54,20 @@ export function createHandler({ env = process.env, launchPolicy = policy, openSt
     const statusCheck = request.method === 'GET' && url.pathname === '/api/studio-print/status';
     let preflightCheck = false;
     let approvalRequest = false;
+    let analyticsTask;
     try {
       const off = env.STUDIO_MODE === undefined || env.STUDIO_MODE === 'off';
       if (statusCheck && off) return reply({ mode: 'off', checkout: false });
       const deployContext = context?.deploy?.context;
       const production = deployContext === 'production' && url.origin === launchPolicy.origins.live;
       const preview = deployContext === 'deploy-preview' && url.origin === launchPolicy.origins['live-test'];
+      if (production && action === 'analytics-withdraw' && request.method === 'POST') {
+        if (request.headers.get('origin') !== url.origin) return reply({ error: 'Not found.' }, 404);
+        const config = studioConfig({ ...env, STUDIO_MODE: 'off' }, deployContext, launchPolicy, { preflight: true });
+        const store = openStore({ ...config, mode: 'live' });
+        const { token } = json(await readBody(request, 512));
+        return await revokePurchaseConsent(store, token) ? reply({ ok: true }) : reply({ error: 'Invalid request.' }, 400);
+      }
       if (off && request.method === 'POST' && production && url.pathname === '/api/studio-print/webhook') {
         if (!/^\S+$/.test(env.SQUARE_WEBHOOK_SIGNATURE_KEY ?? '')) {
           throw new StudioError(503, 'Production webhook signing key is unavailable.');
@@ -104,7 +113,13 @@ export function createHandler({ env = process.env, launchPolicy = policy, openSt
       if ((action === 'checkout' || action === 'review') && request.headers.get('origin') !== url.origin) {
         return reply({ error: 'Open checkout from the Studio Print page.' }, 403);
       }
-      const service = studioService(config, openStore(config), providers(config, fetcher, reportProvider), artworkStore);
+      config.purchaseAnalytics = production && Boolean(env.GA4_MEASUREMENT_PROTOCOL_SECRET);
+      const store = openStore(config);
+      const service = studioService(config, store, providers(config, fetcher, reportProvider), artworkStore, record => {
+        if (production && env.GA4_MEASUREMENT_PROTOCOL_SECRET) {
+          analyticsTask = () => deliverPurchase(store, record, env.GA4_MEASUREMENT_PROTOCOL_SECRET, fetcher);
+        }
+      });
       const raw = await readBody(request, action === 'webhook' ? 65536 : 8192);
       if (action === 'webhook') return reply(await service.webhook(raw, request.headers.get('x-square-hmacsha256-signature')));
       const input = json(raw);
@@ -127,6 +142,17 @@ export function createHandler({ env = process.env, launchPolicy = policy, openSt
         ? { error: 'Approval could not be verified. Reconcile before another attempt.',
           code: 'APPROVAL_RECONCILIATION', stage: 'unknown' }
         : { error: 'The Studio Print order could not be processed. Please retry or check the function logs.' }, 502);
+    } finally {
+      if (analyticsTask) {
+        const delivery = analyticsTask().catch(() => {});
+        if (typeof context?.waitUntil === 'function') {
+          try { context.waitUntil(delivery); } catch { /* Analytics cannot alter the response. */ }
+        } else {
+          let timer;
+          await Promise.race([delivery, new Promise(resolve => { timer = setTimeout(resolve, 2000); })]);
+          clearTimeout(timer);
+        }
+      }
     }
   };
 }
@@ -134,5 +160,5 @@ export default createHandler();
 
 export const config = {
   rateLimit: { windowLimit: 40, windowSize: 60, aggregateBy: ['ip', 'domain'] },
-  path: ['/api/studio-print/status', '/api/studio-print/review', '/api/studio-print/checkout', '/api/studio-print/webhook', '/api/studio-print/admin', '/api/studio-print/artwork/:file'],
+  path: ['/api/studio-print/analytics-withdraw', '/api/studio-print/status', '/api/studio-print/review', '/api/studio-print/checkout', '/api/studio-print/webhook', '/api/studio-print/admin', '/api/studio-print/artwork/:file'],
 };
