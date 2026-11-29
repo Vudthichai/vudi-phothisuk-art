@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { StudioProduct, StudioListing } from './studio/StudioStore';
 import { studioArtwork, studioEditions, studioSizes } from './studio/editions';
@@ -12,14 +12,14 @@ it('serves all five distinct product pages with confirmed size pricing and no ch
     const view=render(<MemoryRouter initialEntries={[`/studio-editions/${edition.artworkId}/`]}><Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes></MemoryRouter>);
     const details=within(view.container.querySelector<HTMLFieldSetElement>('.studio-size-options-details')!);
     const gallery=within(view.container.querySelector<HTMLFieldSetElement>('.studio-size-options-gallery')!);
-    expect(document.querySelector('.studio-product-price')?.textContent).toContain('$45Selected size · Coming Soon');
+    expect(document.querySelector('.studio-product-price')?.textContent).toContain('$45Selected size · Made to order');
     expect(details.getAllByRole('radio')).toHaveLength(2);
     expect(gallery.getAllByRole('radio')).toHaveLength(2);
     expect(document.querySelector('.studio-framing-note')?.textContent).toBe('Prints are sold unframed. Room view and framing are illustrative.');
     expect(studioSizes.map(s=>s.priceCents)).toEqual([4500,9500]);
     const larger=details.getByRole('radio',{name:'12 × 16 inches — $95'});
     fireEvent.click(larger);expect((larger as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText('12 × 16 inches — $95 · Coming Soon')).toBeTruthy();
+    expect(screen.getByText('12 × 16 inches — $95 · Made to order')).toBeTruthy();
     expect(document.querySelector('.studio-product-price strong')?.textContent).toBe('$95');
     fireEvent.click(details.getByRole('radio',{name:'9 × 12 inches — $45'}));
     expect(document.querySelector('.studio-product-price strong')?.textContent).toBe('$45');
@@ -31,7 +31,7 @@ it('serves all five distinct product pages with confirmed size pricing and no ch
     expect(screen.getByText('Studio Print · Forest & Flowers')).toBeTruthy();
     studioArtwork(edition).description.slice(0,2).forEach(p=>expect([...document.querySelectorAll('.studio-product-description p')].some(node=>node.textContent===p)).toBe(true));
     expect(screen.getByText('A fine-art reproduction of the original mixed-media painting.')).toBeTruthy();
-    expect(meta.indexable).toBe(true);expect(meta.graph[0]['@type']).toBe('Product');expect(meta.graph[0]).not.toHaveProperty('offers');expect(meta.social).toBeTruthy();
+    expect(meta.indexable).toBe(true);expect(meta.graph[0]['@type']).toBe('ProductGroup');expect(meta.graph[0]).not.toHaveProperty('offers');expect(meta.social).toBeTruthy();
     view.unmount();
   }
 });
@@ -49,4 +49,28 @@ it('places inquiry-only Forest originals and Studio Editions before earlier coll
  expect(container.querySelectorAll('.available-painting')).toHaveLength(6);
  expect(container.querySelectorAll('.available-forest-painting')).toHaveLength(8);
  expect(container.querySelector('.available-forest-originals')?.textContent).toContain('availability by inquiry');
+});
+
+it.each([
+  { mode: 'live', checkout: true, maxQuantity: 1 },
+  { mode: 'live', checkout: false, maxQuantity: 1 },
+  { mode: 'off', checkout: false },
+])('leaves ordering to the existing checkout gate ($mode, $checkout)', async status => {
+  const fetcher = vi.fn(async (_path: string, _options: RequestInit) => Response.json(status));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    render(<MemoryRouter initialEntries={['/studio-editions/mother-nature/']}>
+      <Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes>
+    </MemoryRouter>);
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    if (status.checkout) {
+      await screen.findByRole('button', { name: 'Review shipping and total' });
+    } else {
+      expect(screen.queryByRole('button', { name: 'Review shipping and total' })).toBeNull();
+      expect(screen.queryByText(/Available to order/)).toBeNull();
+    }
+    expect(fetcher.mock.calls[0]).toEqual(['/api/studio-print/status', expect.objectContaining({ signal: expect.any(AbortSignal) })]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -33,7 +33,7 @@ it('synchronizes both size selectors and each product room image while retaining
   expect(studioGallery(edition,'12x16')[0].image).toBe(studioPrimaryImage(edition));
   expect(view.container.querySelector('.studio-gallery-caption')?.textContent).toBe('In a Space · 12 × 16 inches');
   expect([...view.container.querySelectorAll('img')].some(i=>i.getAttribute('src')?.includes('/mockups/'))).toBe(false);
-  expect(view.container.querySelector('.studio-product-price')?.textContent).toContain('$95Selected size · Coming Soon');
+  expect(view.container.querySelector('.studio-product-price')?.textContent).toContain('$95Selected size · Made to order');
   fireEvent.click(screen.getByRole('button',{name:'Artwork Detail'}));
   const detailPath=view.container.querySelector('.studio-product-image img')?.getAttribute('src');
   expect(detailPath).toContain(`/studio-editions/${edition.artworkId}-print-`);

@@ -15,7 +15,7 @@ export const studioEditionTerms = {
   label: 'Studio Edition — Fine Art Print',
   priceCents: studioSizes[0].priceCents,
   currency: 'USD',
-  status: 'Coming Soon',
+  status: 'Made to order',
   description: 'Unsigned, open-edition reproduction',
 } as const;
 export type StudioEdition = {
