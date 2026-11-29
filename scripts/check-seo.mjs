@@ -98,3 +98,39 @@ test('public build identity contains only safe release facts and matches compile
   if (info.analytics_build_enabled) { assert.equal(info.context, 'production'); assert.equal(info.branch, 'main'); }
   if (info.context === 'deploy-preview' || info.branch !== 'main') assert.equal(info.analytics_build_enabled, false);
 });
+
+test('all five Studio Print pages publish ten priced variants without claiming live checkout availability', async () => {
+  const productPages = pages.filter(page => /^\/studio-editions\/[^/]+\/$/.test(page.path));
+  assert.equal(productPages.length, 5);
+  for (const page of productPages) {
+    const doc = await documentFor(page);
+    const url = site + page.path;
+    const copy = doc.querySelector('.studio-product-copy').textContent;
+    for (const phrase of ['Vudi Phothisuk', 'Unsigned, open-edition', 'Made to order',
+      '9 × 12 inches — $45', '12 × 16 inches — $95', 'subject to checkout availability']) {
+      assert(copy.includes(phrase), `Missing ${phrase} on ${page.path}`);
+    }
+    assert.doesNotMatch(copy, /Coming Soon|Available to order/);
+    assert.doesNotMatch(doc.querySelector('meta[name=description]').content, /Coming Soon|Available to order/);
+    assert.equal(doc.querySelector('.studio-checkout'), null);
+
+    const graph = JSON.parse(doc.querySelector('#page-schema').textContent)['@graph'];
+    const group = graph.find(node => node['@type'] === 'ProductGroup');
+    assert.equal(group.url, url);
+    assert.equal(group.category, 'Unsigned, open-edition reproduction');
+    assert(group.description.includes('Vudi Phothisuk'));
+    assert.equal(group.hasVariant.length, 2);
+    for (const [index, [width, height, price]] of [[9, 12, '45.00'], [12, 16, '95.00']].entries()) {
+      const variant = group.hasVariant[index];
+      assert.equal(variant['@type'], 'Product');
+      assert.equal(variant.url, url);
+      assert.equal(variant.width.value, width);
+      assert.equal(variant.height.value, height);
+      assert.equal(variant.width.unitCode, 'INH');
+      assert.equal(variant.height.unitCode, 'INH');
+      assert.deepEqual(variant.isVariantOf, { '@id': group['@id'] });
+      assert.deepEqual(variant.offers, { '@type': 'Offer', url, price, priceCurrency: 'USD' });
+      assert(new URL(variant.image).pathname.startsWith('/studio-editions/'));
+    }
+  }
+});
