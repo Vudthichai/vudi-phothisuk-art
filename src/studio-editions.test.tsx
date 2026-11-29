@@ -11,8 +11,8 @@ it('presents only the five approved reproductions with authentic photographs and
   expect(cards.map(card => within(card).getByRole('heading').textContent)).toEqual(['Mother Nature','Ethereal Bloom','Tiger Lily','75 Leaves','A Forest Forgotten']);
   cards.forEach((card, index) => {
     expect(within(card).getByText('Starting at $45')).toBeTruthy();
-    expect(within(card).getByText('Coming Soon')).toBeTruthy();
-    expect(card.querySelector('.studio-edition-copy')?.textContent?.startsWith(`${studioArtwork(studioEditions[index]).title}Studio PrintStarting at $45—Coming Soon`)).toBe(true);
+    expect(within(card).getByText('Check availability')).toBeTruthy();
+    expect(card.querySelector('.studio-edition-copy')?.textContent?.startsWith(`${studioArtwork(studioEditions[index]).title}Studio PrintStarting at $45—Check availability`)).toBe(true);
     const artwork = studioArtwork(studioEditions[index]);
     expect(within(card).getByRole('img').getAttribute('src')).toBe(`/studio-editions/exact-gallery/${artwork.id}-1122.webp`);
     expect(studioPrintImage(studioEditions[index]).variants.map(v => v.src)).toEqual([640,1280,1920].map(size => `/studio-editions/${artwork.id}-print-${size}.webp`));
@@ -32,7 +32,7 @@ it('limits individual panels to eligible art and preserves gifted originals as N
     if (['tiger-lily','75-leaves'].includes(artwork.id)) {
       expect(artwork.availability).toBe('not-for-sale');
     }
-    expect(view.container.textContent).toContain('Starting at $45—Coming Soon');
+    expect(view.container.textContent).toContain('Starting at $45—Check availability');
     expect(screen.getByRole('link',{name:'View Studio Edition'}).getAttribute('href')).toBe(`/studio-editions/${artwork.id}/`);
     view.unmount();
   }

@@ -2,7 +2,7 @@ import { studioPrimaryImage } from '../studio/gallery';
 import { collections, informationPages } from '../data';
 import { forestCollection } from '../forest/collection';
 import { primaryForestImage } from '../forest/types';
-import { studioEditions, studioArtwork, studioProductPath, studioBase, studioEditionTerms, studioPrice } from '../studio/editions';
+import { studioEditions, studioArtwork, studioProductPath, studioBase, studioEditionTerms, studioPrice, studioSizes } from '../studio/editions';
 import previews from '../../scripts/sharing-previews.json';
 import { certificateRecords } from '../coa/records';
 
@@ -68,12 +68,29 @@ for (const edition of studioEditions) {
   const image = { src: photo.variants.at(-1)!.src, alt: photo.alt };
   const path = studioProductPath(edition);
   const url = absolute(path);
-  pages.push(page(path, `${art.title} — Studio Print`, `${art.title}, a Forest & Flowers Studio Print by Vudi Phothisuk. Starting at ${studioPrice(studioEditionTerms.priceCents)}. Coming Soon.`, {
-    images: [image], graph: [{ '@type':'Product', '@id':url+'#print', name:art.title+' — Studio Print', url, image:absolute(image.src), brand:{'@type':'Brand',name:'Vudi Phothisuk Art'}, isRelatedTo:{'@id':absolute(`/collections/forest-and-flowers/${art.slug}/`)+'#artwork'} }],
+  const description = `${art.title}, an unsigned, open-edition Studio Print by Vudi Phothisuk. ${studioSizes.map(size => `${size.label} at ${studioPrice(size.priceCents)}`).join(' or ')}.`;
+  const groupId = url + '#print';
+  const brand = { '@type': 'Brand', name: 'Vudi Phothisuk Art' };
+  const source = { '@id': absolute(`/collections/forest-and-flowers/${art.slug}/`) + '#artwork' };
+  pages.push(page(path, `${art.title} — Studio Print`, description, {
+    images: [image], graph: [{
+      '@type': 'ProductGroup', '@id': groupId, productGroupID: edition.artworkId,
+      name: art.title + ' — Studio Print', url, description, image: absolute(image.src), brand,
+      category: studioEditionTerms.description,
+      isRelatedTo: source, variesBy: ['https://schema.org/size'],
+      hasVariant: studioSizes.map(size => ({
+        '@type': 'Product', '@id': url + '#print-' + size.id,
+        name: `${art.title} — Studio Print, ${size.label}`, url, description, brand,
+        image: absolute(image.src), sku: `${edition.id}-${size.id}`, model: size.id, size: size.label,
+        width: { '@type': 'QuantitativeValue', value: size.width, unitCode: 'INH' },
+        height: { '@type': 'QuantitativeValue', value: size.height, unitCode: 'INH' },
+        isVariantOf: { '@id': groupId }, isRelatedTo: source,
+      })),
+    }],
   }));
   printItems.push({'@type':'ListItem',position:printItems.length+1,name:art.title,url});
 }
-pages.push(page(studioBase, 'Forest & Flowers — Studio Editions', `Explore five Forest & Flowers Studio Prints by Vudi Phothisuk. Starting at ${studioPrice(studioEditionTerms.priceCents)}. Coming Soon.`, {
+pages.push(page(studioBase, 'Forest & Flowers — Studio Editions', `Explore five Forest & Flowers Studio Prints by Vudi Phothisuk, each offered in two sizes.`, {
   images: studioEditions.map(e=>{const p=studioPrimaryImage(e);return {src:p.variants.at(-1)!.src,alt:p.alt};}),
   graph:[{'@type':'CollectionPage','@id':absolute(studioBase+'/')+'#webpage',url:absolute(studioBase+'/'),name:'Studio Editions',mainEntity:{'@type':'ItemList',itemListElement:printItems}}],
 }));
@@ -108,7 +125,7 @@ export function metadata(path: string) {
   const url = absolute(current.path);
   const graph = found ? [artist, ...current.graph,
     ...(!current.graph.some(n => n['@type'] === 'CollectionPage') ? [{ '@type': current.path === '/about/' ? 'AboutPage' : 'WebPage', '@id': url + '#webpage', url, name: current.title, description: current.description,
-      ...(current.graph.find(n => n['@type'] === 'VisualArtwork' || n['@type'] === 'ExhibitionEvent' || n['@type'] === 'Product') ? { mainEntity: { '@id': current.graph[0]['@id'] } } : { about: artistRef }) }] : []),
+      ...(current.graph.find(n => n['@type'] === 'VisualArtwork' || n['@type'] === 'ExhibitionEvent' || n['@type'] === 'ProductGroup') ? { mainEntity: { '@id': current.graph[0]['@id'] } } : { about: artistRef }) }] : []),
     ...(current.path !== '/' ? [{ '@type': 'BreadcrumbList', '@id': url + '#breadcrumbs', itemListElement: crumbs }] : [])] : [];
   return { ...current, url, social, indexable: Boolean(found), jsonLd: { '@context': 'https://schema.org', '@graph': graph } };
 }

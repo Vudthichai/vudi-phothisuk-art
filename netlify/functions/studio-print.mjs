@@ -1,5 +1,5 @@
 import { deliverPurchase, revokePurchaseConsent } from '../../server/commerce/studio-analytics.mjs';
-import { createHash } from 'node:crypto';
+import { openStudioStore } from '../../server/commerce/studio-storage.mjs';
 import policy from '../../server/commerce/studio-policy.json' with { type: 'json' };
 import { getStore } from '@netlify/blobs';
 import { equal, studioConfig, StudioConfigError, StudioError } from '../../server/commerce/studio-config.mjs';
@@ -47,7 +47,7 @@ function authorizedAdmin(request, token) {
     !request.headers.has('origin') && equal(`Bearer ${token}`, request.headers.get('authorization') ?? '');
 }
 
-export function createHandler({ env = process.env, launchPolicy = policy, openStore = config => getStore('studio-orders-v1-' + createHash('sha256').update(JSON.stringify([config.merchantId, config.locationId, config.mode])).digest('hex').slice(0, 24)), openArtworkStore = () => getStore(artworkStoreName), fetcher = fetch, reportProvider, reportConfig = issues => console.warn('[studio-print configuration]', issues.join('; ')) } = {}) {
+export function createHandler({ env = process.env, launchPolicy = policy, openStore = openStudioStore, openArtworkStore = () => getStore(artworkStoreName), fetcher = fetch, reportProvider, reportConfig = issues => console.warn('[studio-print configuration]', issues.join('; ')) } = {}) {
   return async (request, context) => {
     const url = new URL(request.url);
     const action = url.pathname.split('/').at(-1);

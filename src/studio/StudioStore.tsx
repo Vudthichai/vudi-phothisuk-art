@@ -1,3 +1,5 @@
+import { availabilityLabel } from './availability-model';
+import { useStudioAvailability } from './useStudioAvailability';
 import { trackPrint } from '../analytics/tracker';
 import { JunglekeepersText } from '../components/JunglekeepersText';
 import { StudioGiving, StudioGivingSummary } from './StudioGiving';
@@ -33,7 +35,12 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
   const [open, setOpen] = useState(false);
   const selected = studioSizes.find(option => option.id === size)!;
   const access = useStudioCheckout();
-  const checkoutAvailable = access && (!access.invite || (edition.artworkId === 'mother-nature' && size === '9x12'));
+  const availability = useStudioAvailability();
+  const status = availabilityLabel(availability, edition.artworkId, size);
+  const statusKey = edition.artworkId + ':' + size;
+  const checkoutAvailable = access && (access.invite
+    ? edition.artworkId === 'mother-nature' && size === '9x12'
+    : availability[edition.artworkId]?.includes(size));
   function selectSize(sizeId: string) {
     const nextSize = studioSizes.find(option => option.id === sizeId);
     if (nextSize && sizeId !== size) trackPrint('select_print_size', edition.artworkId, artwork.title, sizeId, nextSize.priceCents);
@@ -45,9 +52,13 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
   return <section className="section page studio-store">
     <nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to={studioBase}>Studio Editions</Link><Link to="/available-art">Available Art</Link><Link to="/collections/forest-and-flowers">Forest &amp; Flowers</Link></nav>
     <div className="studio-product-layout"><div className="studio-product-gallery"><button type="button" className={`studio-product-image${views[viewIndex].kind === 'clean' ? ' studio-paper-view' : ''}`} aria-label={`Enlarge ${artwork.title} ${views[viewIndex].label.toLowerCase()}`} onClick={() => setOpen(true)}><ForestPhotograph image={image} eager sizes="(max-width:700px) 86vw, 52vw"/></button><p className="studio-gallery-caption">{views[viewIndex].label}{views[viewIndex].kind !== 'clean' && ` · ${selected.label}`}</p><SizeOptions size={size} placement="gallery" onSizeChange={selectSize}/><p className="studio-framing-note">Prints are sold unframed.{views[viewIndex].kind === 'reference' && ' Room view and framing are illustrative.'}</p><button type="button" className="text-link studio-inspect" onClick={() => setOpen(true)}>Inspect print detail</button>{views.length > 1 && <div className="studio-gallery-views" role="group" aria-label="Print views">{views.map((view,index) => <button key={view.id} type="button" aria-pressed={index === viewIndex} onClick={() => setViewIndex(index)}><ForestPhotograph image={{...view.image,alt:''}} sizes="100px"/><span>{view.label}</span></button>)}</div>}</div>
-      <div className="studio-product-copy"><h1>{artwork.title}</h1><p className="studio-product-designation">Studio Print · Forest &amp; Flowers</p><p className="studio-product-price"><strong>{studioPrice(selected.priceCents)}</strong><span>Selected size · {checkoutAvailable ? 'Available to order' : 'Coming Soon'}</span></p><StudioGivingSummary edition={edition}/>
+      <div className="studio-product-copy"><h1>{artwork.title}</h1><p className="studio-product-designation">Studio Print · Forest &amp; Flowers</p><p className="studio-product-price"><strong>{studioPrice(selected.priceCents)}</strong><span>Selected size · <span data-studio-availability={statusKey}>{status}</span></span></p><StudioGivingSummary edition={edition}/>
         <SizeOptions size={size} placement="details" onSizeChange={selectSize}/>
-        <p className="studio-size-note" aria-live="polite">{selected.label} — {studioPrice(selected.priceCents)} · {checkoutAvailable ? 'Available to order' : 'Coming Soon'}</p>
+        <p>Unsigned, open-edition reproduction by Vudi Phothisuk. Standard shipping to eligible addresses in the contiguous U.S. Online checkout requires JavaScript.</p>
+        <ul className="studio-size-availability" aria-label="Availability by size">
+          {studioSizes.map(option => <li key={option.id}>{option.label} · <span data-studio-availability={edition.artworkId + ':' + option.id}>{availabilityLabel(availability, edition.artworkId, option.id)}</span></li>)}
+        </ul>
+        <p className="studio-size-note" aria-live="polite">{selected.label} — {studioPrice(selected.priceCents)} · <span data-studio-availability={statusKey}>{status}</span></p>
         <details className="studio-returns-policy" id="studio-returns-policy" open={Boolean(checkoutAvailable) || undefined}>
           <summary>Returns policy</summary>
           <p>All Studio Prints are made to order. All sales are final. Returns or exchanges for change of mind are not accepted. If your print arrives damaged, defective, or incorrect, please contact us within 14 days of delivery so we can arrange an appropriate resolution. This policy does not limit your applicable consumer rights.</p>

@@ -6,3 +6,7 @@
 
 # Routing is generated into dist/_redirects from the public route catalog.
 # No SPA catch-all: unknown URLs must return HTTP 404.
+
+[[edge_functions]]
+  function = "studio-discoverability"
+  path = ["/studio-editions", "/studio-editions/*", "/available-art", "/available-art/*", "/collections/forest-and-flowers", "/collections/forest-and-flowers/*"]

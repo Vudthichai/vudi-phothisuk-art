@@ -1,7 +1,7 @@
 import { forestCollection } from '../forest/collection';
 import type { ForestImage } from '../forest/types';
 import { studioContributions, type ContributionIntention } from './contributions';
-import catalog from '../../server/commerce/studio-catalog.json';
+import catalog from '../../server/commerce/studio-catalog.json' with { type: 'json' };
 import printPhotographs from './print-photographs.json';
 
 export type StudioSize = { id: string; width: number; height: number; label: string; priceCents: number };
@@ -15,7 +15,6 @@ export const studioEditionTerms = {
   label: 'Studio Edition — Fine Art Print',
   priceCents: studioSizes[0].priceCents,
   currency: 'USD',
-  status: 'Coming Soon',
   description: 'Unsigned, open-edition reproduction',
 } as const;
 export type StudioEdition = {

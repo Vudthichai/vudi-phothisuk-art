@@ -1,3 +1,4 @@
+import { createAvailabilityHandler } from '../netlify/functions/studio-availability.mjs';
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -212,6 +213,10 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
     assert.fail('Unexpected provider address ' + url.origin + url.pathname);
   };
   const handler = createHandler({ env: { ...env, ...overrides }, launchPolicy, openStore: () => store, openArtworkStore: () => artworkStore, fetcher, reportProvider: message => providerDiagnostics.push(message), reportConfig: issues => diagnostics.push(...issues) });
+  const availabilityHandler = createAvailabilityHandler({
+    env: { ...env, ...overrides }, launchPolicy, openStore: () => store,
+    openArtworkStore: () => artworkStore, fetcher,
+  });
   const request = (action, body, headers = {}, targetOrigin = origin) => handler(new Request(targetOrigin + '/api/studio-print/' + action, {
     method: 'POST', body, headers: { 'Content-Type': 'application/json', ...(['checkout', 'review'].includes(action) && { Origin: origin }), ...headers },
   }), deployContext);
@@ -239,6 +244,7 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
     records, orders, drafts, draftCalls, pay, notify, post, purchase, request, admin, submits: () => submits,
     masters, image, served: () => served, download: (url, method = 'GET') => handler(new Request(url, { method }), deployContext),
     status: () => handler(new Request(endpoint + 'status'), deployContext), diagnostics, providerDiagnostics,
+    availability: () => availabilityHandler(new Request(endpoint + 'availability'), deployContext),
     denyCatalogue: () => { catalogueUnauthorized = true; },
     setQuoteCurrency: value => { quoteCurrency = value; }, setQuoteFailure: value => { quoteFailure = value; },
     invalidateQuoteLineId: () => { badQuoteLineId = true; },
@@ -1078,4 +1084,21 @@ test('Google failures cannot block fulfillment and supplier failures do not hide
   assert.equal((await g.notify(g.pay(second.orderId))).status, 502);
   assert.equal(g.drafts.size, 0);
   assert.equal(g.purchases.length, 1);
+});
+
+test('public availability uses the checkout gate, both supplier variants and each private master', async () => {
+  const f = fixture();
+  const expected = Object.fromEntries(Object.keys(catalog.artworks).map(id => [id, ['9x12', '12x16']]));
+  assert.deepEqual(await (await f.availability()).json(), { products: expected });
+  f.masters.delete(artworkMasters['mother-nature'].key);
+  delete expected['mother-nature'];
+  assert.deepEqual(await (await f.availability()).json(), { products: expected });
+  f.setInvalidVariant(true);
+  assert.deepEqual(await (await f.availability()).json(), {
+    products: Object.fromEntries(Object.keys(expected).map(id => [id, []])),
+  });
+  assert.equal((await f.admin({ action: 'pause' })).status, 200);
+  assert.deepEqual(await (await f.availability()).json(), { products: {} });
+  const off = fixture({ STUDIO_MODE: 'off' });
+  assert.deepEqual(await (await off.availability()).json(), { products: {} });
 });

@@ -1,3 +1,5 @@
+import { applyStudioOffers } from '../studio/availability-model';
+import { useStudioAvailability } from '../studio/useStudioAvailability';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { metadata } from './catalog';
@@ -5,6 +7,7 @@ import { metadata } from './catalog';
 /** Keep canonical, social and structured metadata correct after client navigation too. */
 export function RouteMetadata() {
   const { pathname } = useLocation();
+  const availability = useStudioAvailability(/^\/studio-editions\/[^/]+/.test(pathname), pathname);
   useEffect(() => {
     const data = metadata(pathname);
     document.title = data.title;
@@ -29,8 +32,8 @@ export function RouteMetadata() {
     }
     document.getElementById('page-schema')?.remove();
     if (data.indexable) {
-      const script = document.createElement('script'); script.id = 'page-schema'; script.type = 'application/ld+json'; script.textContent = JSON.stringify(data.jsonLd); document.head.append(script);
+      const script = document.createElement('script'); script.id = 'page-schema'; script.type = 'application/ld+json'; script.textContent = JSON.stringify({ ...data.jsonLd, '@graph': applyStudioOffers(data.jsonLd['@graph'], availability) }); document.head.append(script);
     }
-  }, [pathname]);
+  }, [pathname, availability]);
   return null;
 }

@@ -98,3 +98,47 @@ test('public build identity contains only safe release facts and matches compile
   if (info.analytics_build_enabled) { assert.equal(info.context, 'production'); assert.equal(info.branch, 'main'); }
   if (info.context === 'deploy-preview' || info.branch !== 'main') assert.equal(info.analytics_build_enabled, false);
 });
+
+test('each print ships safe no-JS HTML and only verified sizes get an in-stock offer', async () => {
+  const { enrichStudioHtml } = await import('../netlify/edge-functions/studio-discoverability.ts');
+  const productPages = pages.filter(page => /^\/studio-editions\/[^/]+\/$/.test(page.path));
+  assert.equal(productPages.length, 5);
+  for (const page of productPages) {
+    const artwork = page.path.split('/')[2];
+    const html = await readFile('dist' + page.path + 'index.html', 'utf8');
+    const graph = doc => JSON.parse(doc.querySelector('#page-schema').textContent)['@graph'];
+    const group = doc => graph(doc).find(node => node['@type'] === 'ProductGroup');
+    const plain = dom(html);
+    assert(!plain.querySelector('.studio-product-copy').textContent.includes('Coming Soon'));
+    assert(!plain.querySelector('meta[name=description]').content.includes('Coming Soon'));
+    assert(group(plain).hasVariant.every(variant => !variant.offers));
+
+    const all = dom(await enrichStudioHtml(html, async () => ({ products: { [artwork]: ['9x12', '12x16'] } })));
+    assert.equal(group(all).url, site + page.path);
+    assert.deepEqual(group(all).hasVariant.map(variant => [variant.size, variant.offers.price, variant.offers.priceCurrency,
+      variant.offers.url, variant.offers.availability]), [
+      ['9 × 12 inches', '45.00', 'USD', site + page.path, 'https://schema.org/InStock'],
+      ['12 × 16 inches', '95.00', 'USD', site + page.path, 'https://schema.org/InStock'],
+    ]);
+    assert([...all.querySelectorAll('.studio-size-availability li')].every(item => item.textContent.includes('Available to order')));
+
+    const partial = dom(await enrichStudioHtml(html, async () => ({ products: { [artwork]: ['12x16'], unknown: ['9x12'] } })));
+    assert(!group(partial).hasVariant[0].offers);
+    assert.equal(group(partial).hasVariant[1].offers.availability, 'https://schema.org/InStock');
+    assert(partial.querySelector('[data-studio-availability$=":9x12"]').textContent.includes('Check availability'));
+
+    const unavailable = dom(await enrichStudioHtml(html, async () => ({ products: {} })));
+    assert(group(unavailable).hasVariant.every(variant => !variant.offers));
+    assert(!unavailable.querySelector('.studio-product-copy').textContent.includes('Available to order'));
+  }
+});
+
+test('listing cards use the lowest verified size price and never mark unverified products available', async () => {
+  const { enrichStudioHtml } = await import('../netlify/edge-functions/studio-discoverability.ts');
+  const html = await readFile('dist/studio-editions/index.html', 'utf8');
+  const doc = dom(await enrichStudioHtml(html, async () => ({ products: { 'mother-nature': ['12x16'] } })));
+  const motherNature = doc.querySelector('[data-studio-starting-price="mother-nature"]');
+  assert.equal(motherNature.textContent, 'Starting at $95');
+  assert.equal(doc.querySelector('[data-studio-availability="mother-nature"]').textContent, 'Available to order');
+  assert.equal(doc.querySelector('[data-studio-availability="ethereal-bloom"]').textContent, 'Check availability');
+});
