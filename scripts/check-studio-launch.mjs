@@ -753,6 +753,42 @@ test('the recovered pending item can be prepared without fulfilling the ignored 
   assert.equal(f.submits(), 0);
 });
 
+test('supplier item edits still require the artwork and quantity bound to the paid order', async () => {
+  const f = fixture();
+  const { orderId, supplier } = await draftOrder(f);
+  const item = supplier.items[0];
+  const originalItem = structuredClone(item);
+  const originalTotals = structuredClone(supplier.totals);
+  const prepare = () => f.admin({ action: 'prepare-dashboard', confirm: 'prepare-dashboard-fulfillment', orderId });
+
+  // Model the supplier's GET snapshots after in-place edits. The application
+  // may read these snapshots but must never mutate or submit the draft.
+  const otherArtwork = artworkReference(base, 'tiger-lily');
+  item.assets[0].url = signArtwork(studioConfig(env, 'production', policy), otherArtwork);
+  const changedArtwork = await prepare();
+  assert.equal(changedArtwork.status, 409);
+  assert.equal((await changedArtwork.json()).code, 'DRAFT_ARTWORK');
+  assert.deepEqual({ ...item, assets: originalItem.assets }, originalItem);
+  assert.deepEqual(supplier.totals, originalTotals);
+
+  item.assets = structuredClone(originalItem.assets);
+  item.quantity = 2;
+  supplier.totals.total.amount = '24.68';
+  const changedQuantity = await prepare();
+  assert.equal(changedQuantity.status, 409);
+  assert.equal((await changedQuantity.json()).code, 'DRAFT_PRODUCT');
+  assert.deepEqual({ ...item, quantity: originalItem.quantity }, originalItem);
+  assert.equal(supplier.totals.total.amount, '24.68');
+
+  item.quantity = originalItem.quantity;
+  supplier.totals = originalTotals;
+  const restored = await prepare();
+  assert.equal(restored.status, 200);
+  assert.equal((await restored.json()).supplierTotalCents, 1234);
+  assert.deepEqual(supplier.items, [originalItem]);
+  assert.equal(f.submits(), 0);
+});
+
 test('admin view and approval use the documented Prodigi v5 draft totals', async () => {
   const f = fixture({}, 'production', { ...policy, destinations: launchPolicy.destinations });
   const { orderId, supplier } = await draftOrder(f, { zip: '15024' });
