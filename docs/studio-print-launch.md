@@ -162,8 +162,22 @@ Prodigi support ticket #392619 confirmed ignored items are neither fulfilled
 nor billed, and draft artwork may show `NotYetDownloaded`. Once the updated
 preview is deployed and verified, use the dashboard preparation action above
 to restore its existing URL. Keep the preview and its artwork access active
-until Prodigi has downloaded the file. Do not rerun the historical line-repair
-script for this already repaired draft.
+until Prodigi has downloaded the file. The one-off script that added a replacement
+and removed the damaged line has been retired. Keep the existing ignored line
+for historical reconciliation.
+
+Prodigi support confirmed that direct item edits now preserve product
+configuration and pricing. For a separately authorized edit to a draft with an
+intact SKU, use the [Prodigi v5 item PATCH endpoint](https://www.prodigi.com/print-api/docs/)
+at `PATCH /v5/orders/{orderId}/items/{itemId}`. Read the draft before and after
+the edit. Verify the same item ID, SKU, and product configuration, and reconcile
+unit pricing and the recalculated totals against the authorized change. A draft
+whose SKU is already missing requires provider reconciliation.
+
+Studio Print dashboard preparation still requires the supplier quantity and
+artwork to match the verified Square order. Renew the existing signed artwork
+grant through dashboard preparation when applicable. Dashboard preparation
+does not PATCH the supplier item or submit the draft.
 
 ## Local checks
 
