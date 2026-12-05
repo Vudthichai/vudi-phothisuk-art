@@ -1,3 +1,4 @@
+import { StudioPlaylist } from '../components/StudioPlaylist';
 import { ArtistProcessVideo } from './ArtistProcessVideo';
 import { OriginalPrice } from '../components/OriginalPrice';
 import { RoomStudy } from '../components/RoomStudy';
@@ -72,6 +73,7 @@ export function Home() {
     </section>
     <RegalPreview/>
     <section className="forest-closing"><div><img className="forest-monogram" src="/brand/msat-floral.png" alt="Make some art today floral monogram" width="96" height="96" loading="lazy"/><p className="eyebrow">Behind the work</p><h2>Made with depth.<br/>And something to say.</h2><p>I’m Vudi Phothisuk. My paintings bring landscape, memory, and emotion into sculpted surfaces, layered color, and changing light.</p></div><div><p>Curious about a painting, or imagining something personal?</p><a className="text-link" href="mailto:vudiphothisukart@gmail.com?subject=Artwork%20%26%20commission%20conversation">Talk with Vudi</a></div></section>
+    <StudioPlaylist/>
   </div>;
 }
 export function Collections() { return <section className="section page"><PageMeta title="Collections" description="Explore the collections of Vudi Phothisuk Art."/><p className="eyebrow">The portfolio</p><h1>Collections</h1><CollectionLinks/></section>; }
