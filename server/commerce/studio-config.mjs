@@ -111,6 +111,7 @@ export function studioConfig(env, deployContext, policy, { preflight = false } =
     testRun: policy.testRun, variants: catalog.variants, destinations,
     destinationQuotes, retailCollectionStates: policy.retailCollectionStates, standardShippingCents: policy.standardShippingCents,
     productionCostCents: policy.productionCostCents, individualSupplierAllowances: policy.individualSupplierAllowances,
+    promotionFeeReserve: policy.promotionFeeReserve,
     maxQuantity: 1, maxCustomerCents: mode === 'live-test' ? Math.min(6500, policy.limits.customerCents) : policy.limits.customerCents,
     maxCostCents: mode === 'live-test' ? Math.min(3500, policy.limits.supplierCents) : policy.limits.supplierCents,
   };

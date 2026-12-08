@@ -1,3 +1,4 @@
+import { contribution, promotionCode, promotionEnd, promotionMargin } from './studio-promotion-margin.mjs';
 import { purchaseConsent } from './studio-analytics.mjs';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { decryptRecipient, encryptRecipient, equal, fileIdentity, fulfillmentDetails, selection, StudioError, validId } from './studio-config.mjs';
@@ -129,15 +130,12 @@ function fulfillmentSnapshot(order) {
 
 const pauseKey = 'control-fulfillment';
 const promotionKey = 'control-promotion-forest40';
-const promotionCode = 'FOREST40';
-// Midnight Eastern on January 1 is the exclusive end of December 31.
-const promotionEnd = Date.parse('2027-01-01T00:00:00-05:00');
 const submissionStates = new Set([
   'pending_submission', 'submitted', 'in_production', 'partially_shipped', 'shipped', 'completed', 'paused', 'on_hold',
 ]);
 const settled = record => Date.now() - Date.parse(record.approvalAttemptAt) >= 120000;
 const adminActions = new Set([
-  'promotion-disable', 'promotion-enable',
+  'promotion-disable', 'promotion-enable', 'reconcile-promotion',
   'retry-draft', 'refresh', 'prepare-dashboard', 'pause', 'resume', 'view', 'list', 'preflight', 'test-invite',
 ]);
 const reviewValidMs = 10 * 60 * 1000;
@@ -409,6 +407,14 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       shippingCents, taxCents, totalCents };
   }
 
+  function requirePromotionAllowance(selected) {
+    if (selected.promotionCode && (!config.destinationQuotes ||
+        !Number.isSafeInteger(selected.supplierQuoteCents) || selected.supplierQuoteCents <= 0 ||
+        selected.supplierQuoteCents > selected.approvedSupplierCents)) {
+      throw new StudioError(409, 'This discount is unavailable. Your selection is unchanged. Remove the code to review the regular price.', 'PROMOTION_MARGIN_INPUT');
+    }
+  }
+
   async function review(input) {
     authorizeTest(input);
     await requireEnabled();
@@ -418,6 +424,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     await requireArtwork(selected.artwork);
     await variantFor(selected);
     if (config.destinationQuotes) selected = await destinationOffer(quoteOrder, census, config, selected);
+    requirePromotionAllowance(selected);
     const estimate = checkOffer(selected);
     // Square may round tax on the print and shipping separately.
     const { order } = await square('/orders/calculate', { order: squareOrderFor(config, selected) });
@@ -431,6 +438,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     if (offer.totalCents > config.maxCustomerCents) {
       throw new StudioError(409, 'The order exceeds the approved spending limit.');
     }
+    if (selected.promotionCode) promotionMargin({ ...selected, ...offer }, config);
     const expires = Math.min(Date.now() + reviewValidMs, selected.promotionCode ? promotionEnd : Infinity);
     const saved = await store.setJSON(reviewKey(id), {
       version: 2, orderId: id, artwork: selected.artwork, size: selected.size, quantity: selected.quantity,
@@ -455,6 +463,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     const original = fulfillmentDetails(savedReview, config);
     let selected = await applyPromotion(original, savedReview.promotionCode, 409);
     if (config.destinationQuotes) selected = await destinationOffer(quoteOrder, census, config, selected);
+    requirePromotionAllowance(selected);
     const offer = checkOffer(selected);
     await requireArtwork(selected.artwork);
     const { artwork, size, quantity, unitCents, taxBps, taxShipping, recipient, attemptId, sku, file } = selected;
@@ -487,7 +496,11 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     if (savedReview.expires <= Date.now()) throw new StudioError(409, 'The order review has expired.');
     await claimTest(attemptId);
     // Recheck the server-side campaign immediately before issuing the payment link.
-    if (savedReview.promotionCode) await applyPromotion(original, savedReview.promotionCode, 409);
+    let margin;
+    if (savedReview.promotionCode) {
+      await applyPromotion(original, savedReview.promotionCode, 409);
+      margin = promotionMargin({ ...selected, ...offer, totalCents: savedReview.totalCents }, config);
+    }
     const { payment_link: link } = await square('/online-checkout/payment-links', {
       idempotency_key: attemptId,
       order: squareOrderFor(config, selected),
@@ -509,7 +522,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       sku, fileIdentity: fileIdentity(file),
       ...(offer.promotionCode && {
         promotionCode: offer.promotionCode, discountCents: offer.discountCents,
-        originalPrintCents: offer.originalPrintCents,
+        originalPrintCents: offer.originalPrintCents, promotionMargin: margin,
       }),
       ...(config.purchaseAnalytics && input.analytics && { analytics: purchaseConsent(input.analytics) }), state: 'awaiting_payment', createdAt: now(),
     };
@@ -686,6 +699,8 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
         paymentStatus: payment?.status ?? 'awaiting_payment', refundedCents: payment?.refunded_money?.amount ?? 0,
         approval: record.approval ?? null, fulfillment: supplier ? fulfillmentSnapshot(supplier) : null,
         amounts: { totalCents: record.totalCents, shippingCents: record.shippingCents, taxCents: record.taxCents },
+        ...(record.promotionCode && { promotionMargin: record.promotionMargin ?? null,
+          promotionReconciliation: record.promotionReconciliation ?? null }),
         email: decryptRecipient(record, config).email,
       };
     }
@@ -699,6 +714,27 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       throw approvalConflict('DRAFT_IDENTITY', 'Prodigi draft identity differs from the verified order.', 'order-lookup');
     }
     const snapshot = fulfillmentSnapshot(order);
+    if (input.action === 'reconcile-promotion') {
+      if (record.promotionCode !== promotionCode || input.confirm !== 'reconcile-settled-promotion' ||
+          !['shipped', 'completed'].includes(snapshot.state)) {
+        throw approvalConflict('PROMOTION_RECONCILIATION_UNAVAILABLE', 'Reconciliation requires a shipped promotional order and confirmed settlement costs.');
+      }
+      if (!validId(record.paymentId) || !await verifiedPayment(record.paymentId, record)) {
+        throw approvalConflict('PAYMENT_INELIGIBLE', 'Reconcile refunds or disputes separately before recording a donation.');
+      }
+      const { order: squareOrder } = await square('/orders/' + record.orderId);
+      checkOrder(squareOrder, record, config.locationId);
+      const result = contribution({ artwork: record.artwork,
+        revenueCents: record.totalCents - record.taxCents,
+        feeCents: input.settledSquareFeeCents, landedCents: input.finalSupplierInvoiceCents });
+      if (!result) throw new StudioError(400, 'Enter the settled Square fee and final tax-inclusive supplier invoice in USD cents.');
+      const promotionReconciliation = { ...result, recordedAt: now() };
+      const saved = await store.setJSON(orderKey(record.orderId), {
+        ...record, promotionReconciliation, updatedAt: now(),
+      }, { onlyIfMatch: etag });
+      if (!saved.modified) throw approvalConflict('RECONCILIATION_CONFLICT', 'Order changed; review the settlement details again.');
+      return { orderId: record.orderId, promotionReconciliation };
+    }
     if (input.action === 'refresh') {
       const submitted = submissionStates.has(snapshot.state);
       if (record.approval === 'pending' && (!submitted || !settled(record))) {
@@ -731,12 +767,43 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     if (!await artworkReady(artworkStore, details.artwork)) {
       throw new StudioError(503, 'The private artwork master is unavailable.', 'ARTWORK_UNAVAILABLE', 'artwork-access');
     }
-    if (!validId(record.paymentId) || !await verifiedPayment(record.paymentId, record)) {
+    const payment = validId(record.paymentId) && await verifiedPayment(record.paymentId, record);
+    if (!payment) {
       throw approvalConflict('PAYMENT_INELIGIBLE', 'Square payment is no longer eligible.', 'payment-validation');
     }
     const { order: squareOrder } = await square('/orders/' + record.orderId);
     checkOrder(squareOrder, record, config.locationId);
     await requireEnabled();
+    let revalidatedMargin;
+    if (record.promotionCode) {
+      const parts = ['items', 'shipping', 'tax'].map(part => supplierCents(order.totals?.[part]));
+      if (parts.some(amount => amount === null) || parts[0] === 0 ||
+          parts.reduce((sum, amount) => sum + amount, 0) !== supplierTotalCents ||
+          !record.promotionMargin || !Number.isSafeInteger(record.promotionMargin.feeCents)) {
+        throw approvalConflict('PROMOTION_COST_UNVERIFIED', 'Hold fulfillment until the promotional margin and supplier cost breakdown can be verified.');
+      }
+      let current;
+      try {
+        current = await destinationSupplierQuote(quoteOrder, config, details);
+      } catch {
+        throw approvalConflict('PROMOTION_QUOTE_HOLD', 'Hold fulfillment: a current supplier quote could not be verified within the approved terms.');
+      }
+      if (Math.max(supplierTotalCents, current.supplierQuoteCents) >
+          Math.min(record.approvedSupplierCents, current.approvedSupplierCents)) {
+        throw approvalConflict('PROMOTION_SUPPLIER_LIMIT', 'Hold fulfillment: supplier costs exceed the approved landed allowance.');
+      }
+      const processingFees = payment.processing_fee ?? [];
+      if (!Array.isArray(processingFees) || processingFees.some(fee => !usdAmount(fee?.amount_money))) {
+        throw approvalConflict('PROMOTION_FEE_UNVERIFIED', 'Hold fulfillment until the Square processing fee can be verified.');
+      }
+      const actualFeeCents = processingFees.reduce((sum, fee) => sum + fee.amount_money.amount, 0);
+      try {
+        revalidatedMargin = promotionMargin({ ...record, printCents: record.unitCents * record.quantity,
+          approvedSupplierCents: Math.max(record.approvedSupplierCents, current.approvedSupplierCents) }, config, actualFeeCents);
+      } catch {
+        throw approvalConflict('PROMOTION_MARGIN_HOLD', 'Hold fulfillment: projected promotional contribution is below the approved minimum or cannot be verified.');
+      }
+    }
     const stableURL = record.artworkGrant ? draftArtworkURL(config, details.file, record.orderId) : null;
     // One existing preview draft predates renewable links. Reauthorize only its
     // exact, authentic legacy URL and keep the grant within its original-age limit.
@@ -750,7 +817,8 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       throw approvalConflict('ARTWORK_ACCESS', 'The draft artwork link cannot provide sufficient authorized access.', 'artwork-access');
     }
     return { orderId: record.orderId, prodigiId: record.prodigiId, state: 'draft',
-      fulfillmentMode: 'dashboard', supplierTotalCents, artworkValidUntil };
+      fulfillmentMode: 'dashboard', supplierTotalCents, artworkValidUntil,
+      ...(revalidatedMargin && { promotionMargin: revalidatedMargin }) };
   }
 
   return { review, checkout, webhook, admin, enabled };

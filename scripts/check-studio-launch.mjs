@@ -1,3 +1,4 @@
+import { contribution } from '../server/commerce/studio-promotion-margin.mjs';
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -1123,9 +1124,14 @@ test('FOREST40 prices all five artworks and both sizes, verifies payment and pre
   t.mock.method(Date, 'now', () => Date.parse('2026-12-15T12:00:00Z'));
   const f = fixture({ GA4_MEASUREMENT_PROTOCOL_SECRET: 'mock-secret' }, 'production', forestCampaignPolicy);
   const notify = id => f.notify(id, undefined, 'COMPLETED', new Date(Date.now()).toISOString());
+  f.setCounty('42101');
+  const retained = {
+    'mother-nature': [748, 3492], 'ethereal-bloom': [748, 3492], 'tiger-lily': [748, 3492],
+    '75-leaves': [187, 873], 'a-forest-forgotten': [598, 2793],
+  };
   for (const artwork of Object.keys(catalog.artworks)) {
     for (const [size, originalPrintCents, printCents, discountCents, taxCents] of [
-      ['9x12', 4500, 2700, 1800, 279], ['12x16', 9500, 5700, 3800, 489],
+      ['9x12', 4500, 2700, 1800, 319], ['12x16', 9500, 5700, 3800, 559],
     ]) {
       const input = customer({ artwork, size, promotionCode: ' forest40 ' });
       const reviewed = await f.post('review', input);
@@ -1144,6 +1150,9 @@ test('FOREST40 prices all five artworks and both sizes, verifies payment and pre
       const record = f.records.get('order-' + orderId).data;
       assert.equal(record.promotionCode, 'FOREST40');
       assert.equal(record.discountCents, discountCents);
+      assert.equal(record.promotionMargin.minimumCents, artwork === '75-leaves' && size === '9x12' ? 100 : 500);
+      assert.equal(record.promotionMargin.remainingCents, retained[artwork][size === '9x12' ? 0 : 1]);
+      assert.equal(record.promotionMargin.revenueCents, printCents + 1285);
       const wrong = { amount: 1, currency: 'USD' };
       assert.equal((await notify(f.pay(orderId, { amount_money: wrong, total_money: wrong }))).status, 502);
       assert.equal(f.records.get('order-' + orderId).data.prodigiId, undefined);
@@ -1188,5 +1197,86 @@ test('FOREST40 rejects invalid, stacked, disabled and expired codes before creat
   assert.equal((await f.post('review', input)).status, 400);
   assert.equal((await f.post('checkout', { reviewId: review.reviewId })).status, 409);
   assert.equal((await (await f.admin({ action: 'promotion-enable' })).json()).enabled, false);
+  assert.equal(f.orders.size, 0);
+});
+
+test('donations round up in cents and use positive realized contribution after fees and landed costs', () => {
+  const inputs = { revenueCents: 3985, feeCents: 237, landedCents: 3000 };
+  assert.equal(contribution({ artwork: 'a-forest-forgotten', ...inputs }).donationCents, 150);
+  assert.equal(contribution({ artwork: '75-leaves', ...inputs }).donationCents, 561);
+  assert.equal(contribution({ artwork: '75-leaves', ...inputs, landedCents: 4000 }).donationCents, 0);
+  assert.equal(contribution({ artwork: 'unmapped', ...inputs }), null);
+  assert.equal(contribution({ artwork: '75-leaves', ...inputs, feeCents: 2.5 }), null);
+});
+
+test('missing or stressed fee reserve blocks the discount without creating a regular-price link', async t => {
+  t.mock.method(Date, 'now', () => forestCampaignEnd - 60_000);
+  for (const promotionFeeReserve of [undefined, { basisPoints: 950, fixedCents: 30 }]) {
+    const f = fixture({}, 'production', { ...forestCampaignPolicy, promotionFeeReserve });
+    const order = customer({ artwork: 'a-forest-forgotten', promotionCode: 'FOREST40' });
+    const rejected = await f.post('review', order);
+    assert.equal(rejected.status, 409);
+    assert.match((await rejected.json()).error, /selection is unchanged/i);
+    assert.equal(f.orders.size, 0);
+    assert.equal((await f.purchase({ ...order, promotionCode: '' })).status, 200);
+  }
+});
+
+test('promotion dashboard preparation holds cost overruns, expired exceptions and unverified historical margins', async t => {
+  let clock = forestCampaignEnd - 60_000;
+  t.mock.method(Date, 'now', () => clock);
+  const f = fixture({}, 'production', forestCampaignPolicy);
+  const { orderId } = await (await f.purchase(customer({ artwork: '75-leaves', promotionCode: 'FOREST40' }))).json();
+  const paymentId = f.pay(orderId);
+  assert.equal((await f.notify(paymentId, undefined, 'COMPLETED', new Date(clock).toISOString())).status, 200);
+  const supplier = [...f.drafts.values()][0];
+  const record = f.records.get('order-' + orderId).data;
+  const usd = amount => ({ currency: 'USD', amount });
+  const prepare = () => f.admin({ action: 'prepare-dashboard', confirm: 'prepare-dashboard-fulfillment', orderId });
+  supplier.totals = { total: usd('25.85') };
+  assert.equal((await (await prepare()).json()).code, 'PROMOTION_COST_UNVERIFIED');
+  supplier.totals = { items: usd('13.00'), shipping: usd('12.85'), tax: usd('4.16'), total: usd('30.01') };
+  assert.equal((await (await prepare()).json()).code, 'SUPPLIER_ORDER_LIMIT');
+  supplier.totals = { items: usd('13.00'), shipping: usd('12.85'), tax: usd('1.81'), total: usd('27.66') };
+  f.setDestinationShipping(1500);
+  assert.equal((await prepare()).status, 409);
+  f.setDestinationShipping(1285);
+  const originalMargin = record.promotionMargin;
+  delete record.promotionMargin;
+  assert.equal((await (await prepare()).json()).code, 'PROMOTION_COST_UNVERIFIED');
+  record.promotionMargin = originalMargin;
+  assert.equal((await prepare()).status, 200);
+  f.pay(orderId, { processing_fee: [{ amount_money: { currency: 'USD', amount: 650 } }] });
+  assert.equal((await (await prepare()).json()).code, 'PROMOTION_MARGIN_HOLD');
+  f.pay(orderId);
+  clock = forestCampaignEnd;
+  assert.equal((await (await prepare()).json()).code, 'PROMOTION_MARGIN_HOLD');
+  assert.equal(f.submits(), 0);
+
+  const reconcile = () => f.admin({ action: 'reconcile-promotion', confirm: 'reconcile-settled-promotion', orderId,
+    settledSquareFeeCents: 155, finalSupplierInvoiceCents: 2766 });
+  assert.equal((await reconcile()).status, 409);
+  supplier.status = 'shipped';
+  const result = await reconcile();
+  assert.equal(result.status, 200);
+  const { promotionReconciliation } = await result.json();
+  assert.equal(promotionReconciliation.beforeDonationCents, 1064);
+  assert.equal(promotionReconciliation.donationCents, 798);
+  assert.equal(f.records.get('order-' + orderId).data.promotionReconciliation.remainingCents, 266);
+  assert.equal(f.submits(), 0);
+});
+
+test('a new fee allowance is enforced before checkout even after a successful review', async t => {
+  t.mock.method(Date, 'now', () => forestCampaignEnd - 60_000);
+  const terms = structuredClone(forestCampaignPolicy);
+  const f = fixture({}, 'production', terms);
+  const input = customer({ artwork: 'a-forest-forgotten', promotionCode: 'FOREST40' });
+  const review = await f.post('review', input);
+  assert.equal(review.status, 200);
+  terms.promotionFeeReserve.basisPoints = 950;
+  const { reviewId } = await review.json();
+  const result = await f.post('checkout', { reviewId });
+  assert.equal(result.status, 409);
+  assert.equal((await result.json()).code, 'PROMOTION_MARGIN_FLOOR');
   assert.equal(f.orders.size, 0);
 });

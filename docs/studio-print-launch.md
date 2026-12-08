@@ -238,3 +238,39 @@ closes. Use the authenticated `list` action to identify FOREST40 orders with
 unpaid links and reconcile or deactivate those links in Square when a hard
 cutoff is needed. A valid payment on an existing link is still verified and
 fulfilled at the amount already quoted.
+
+### Promotional contribution and donation reconciliation
+
+FOREST40 requires at least $5 projected contribution after the Square fee
+reserve, approved landed supplier allowance, and donation. Only the
+75 Leaves 9 × 12 campaign combination uses a $1 floor. That exception ends
+with FOREST40. An already-paid exception order that fails preparation after
+the cutoff requires manual reconciliation. Existing non-promotional orders
+continue through their normal safeguards.
+
+The Square fee reserve is 4.8% of the full card charge plus $0.30, rounded up.
+It is a planning allowance, not a confirmed account ceiling. Supplier reserves
+are $30 and $31, inclusive of any supplier tax. Dashboard preparation checks
+the draft's USD item, shipping and tax breakdown against a fresh destination
+quote and both allowances. It recalculates contribution and uses the larger of
+the current reserve, the saved reserve, and verified Square processing fees
+when available. A required hold means do not submit directly in Prodigi.
+Compare the current draft, any final tax estimate, and available funds before
+every manual submission. Quotes are estimates. Known post-submission tax has
+exceeded a $0 tax quote in the past.
+
+Use merchandise and customer shipping, minus processing fees and landed
+supplier costs, as the donation basis. Exclude customer sales tax. Apply the
+existing donation percentage to positive contribution and round up to a cent.
+After shipping and settlement, use final statements, including the Prodigi
+invoice, to reconcile the donation through the authenticated admin endpoint.
+The recorded reconciliation does not pay a donation or change either provider.
+
+```sh
+studio_admin '{"action":"reconcile-promotion","confirm":"reconcile-settled-promotion","orderId":"<Square order ID>","settledSquareFeeCents":155,"finalSupplierInvoiceCents":2766}'
+```
+
+The cents above are examples. Use the actual settled amounts and verify the
+order has no refund or dispute before recording. Reconcile later adjustments
+against the statements and donation ledger manually. Do not remit based on
+the projected amount or a draft supplier total.
