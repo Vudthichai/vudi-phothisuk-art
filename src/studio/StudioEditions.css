@@ -43,28 +43,28 @@
 .studio-giving h2,.studio-giving h3 { font:400 25px/1.35 'Bodoni Moda',Georgia,serif;margin-bottom:14px; }
 .studio-giving p { font-size:.9rem;line-height:1.9; }
 
-.studio-bundle { border-top:1px solid #cdd3c8;padding-top:32px;margin-top:50px; }
-.studio-bundle>h3 { font-size:clamp(25px,3vw,34px);font-weight:400;margin-bottom:28px; }
-.studio-bundle-options { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px; }
-.studio-bundle-option h4 { font:400 26px/1.3 var(--gallery-serif,'Bodoni Moda',Georgia,serif);margin:0 0 14px; }
-.studio-bundle-option>p { font-size:.85rem;line-height:1.8; }
-.studio-bundle-retail { margin-bottom:12px; }
+.studio-bundle { border-top:1px solid #cdd3c8;padding-top:20px;margin-top:32px; }
+.studio-bundle>h3 { font-size:clamp(25px,3vw,34px);font-weight:400;margin-bottom:12px; }
+.studio-bundle-options { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px; }
+.studio-bundle-option h4 { font:400 26px/1.3 var(--gallery-serif,'Bodoni Moda',Georgia,serif);margin:0 0 6px; }
+.studio-bundle>p, .studio-bundle-option>p { margin:0 0 6px; }
+.studio-bundle-option>p { font-size:.85rem;line-height:1.5; }
 .studio-bundle-option .studio-price { font-size:1.2rem;font-weight:600; }
-.studio-bundle-savings { margin-top:10px; }
-.studio-bundle-gallery { margin:0 0 32px; }
+.studio-bundle-option>.studio-bundle-savings { margin-bottom:0; }
+.studio-bundle-gallery { margin:0 0 16px; }
 .studio-bundle-gallery img { display:block;width:100%;height:auto; }
-@media(max-width:700px) { .studio-bundle-options { grid-template-columns:1fr;gap:30px; } }
+@media(max-width:700px) { .studio-bundle-options { grid-template-columns:1fr;gap:18px; } }
 
 .studio-bundle-artworks {
   list-style: none;
   padding: 0;
-  margin: 1.5rem 0;
+  margin: 1rem 0;
   display: grid;
   gap: clamp(.5rem, 2vw, 1.25rem);
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .studio-bundle-artworks img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: contain; }
-.studio-bundle-artworks span { display: block; margin-top: .5rem; font-size: .9rem; }
+.studio-bundle-artworks span { display: block; margin-top: .25rem; font-size: .9rem; }
 .studio-bundle .studio-checkout { max-width: 36rem; margin-top: 1rem; }
 @media (max-width: 560px) {
   .studio-bundle-artworks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
