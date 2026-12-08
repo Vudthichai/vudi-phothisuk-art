@@ -1,3 +1,4 @@
+import { bundleMargin } from '../server/commerce/studio-bundles.mjs';
 import { contribution } from '../server/commerce/studio-promotion-margin.mjs';
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
@@ -1344,9 +1345,9 @@ test('bundle gate is independent of individual checkout and refuses promotions a
   assert.equal(f.orders.size, 0);
 });
 
-for (const [size, merchandise, production, landed, sku] of [
-  ['9x12', 18000, '65.00', 9000, 'GLOBAL-PAP-9X12'],
-  ['12x16', 38000, '70.00', 9500, 'GLOBAL-PAP-12X16'],
+for (const [size, merchandise, production, landed, sku, feeAtFloor, maxTaxCharge, projectedRetained] of [
+  ['9x12', 18000, '65.00', 9000, 'GLOBAL-PAP-9X12', 9667, 20829, 7495],
+  ['12x16', 38000, '70.00', 9500, 'GLOBAL-PAP-12X16', 29167, 42429, 22451],
 ]) {
   test('verified bundle ' + size + ' binds five files once and holds on cost or funding discrepancies', async () => {
     const f = fixture({ STUDIO_BUNDLES_ENABLED: 'true' }, 'production', forestCampaignPolicy);
@@ -1387,7 +1388,14 @@ for (const [size, merchandise, production, landed, sku] of [
     draft.totals.total = usd('100.00');
     assert.equal((await (await prepare(funds)).json()).code, 'SUPPLIER_CAP');
     draft.totals.total = originalTotal;
-    f.pay(orderId, { processing_fee: [{ amount_money: { amount: 8500, currency: 'USD' } }] });
+    const projection = bundleMargin({ ...record, totalCents: maxTaxCharge });
+    assert.equal(projection.retainedCents, projectedRetained);
+    assert.equal(projection.lines.reduce((sum, line) => sum + line.landedCents, 0), landed);
+    f.pay(orderId, { processing_fee: [{ amount_money: { amount: feeAtFloor, currency: 'USD' } }] });
+    const atFloor = await prepare(funds);
+    assert.equal(atFloor.status, 200, await atFloor.clone().text());
+    assert.equal((await atFloor.json()).bundleMargin.retainedCents, 500);
+    f.pay(orderId, { processing_fee: [{ amount_money: { amount: feeAtFloor + 1, currency: 'USD' } }] });
     assert.equal((await (await prepare(funds)).json()).code, 'BUNDLE_FINANCIAL_HOLD');
     draft.status = 'shipped';
     const reconciled = await f.admin({

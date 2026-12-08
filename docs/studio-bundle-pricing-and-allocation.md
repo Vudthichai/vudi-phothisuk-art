@@ -67,6 +67,12 @@ Actual iOS Safari hardware was not available.
 
 ## Bundle release gate and dashboard operations
 
+Both sizes require at least $5 in retained contribution after reserved processing
+fees, the full landed supplier allowance and donations. At the highest supported
+retail tax rate, projected retained contribution is $74.95 for 9 × 12 at its $90
+supplier allowance and $224.51 for 12 × 16 at its $95 allowance. Collected sales
+tax is excluded from revenue and included in the charge used to reserve fees.
+
 Bundle checkout defaults off. Before release, run `python3 scripts/quote-studio-bundles.py` with the unmodified Prodigi live key at the private prompt. It calls only the v5 quote endpoint and samples four public addresses. Verify five distinct quantity-one quote lines match the size, all five line IDs belong to one Standard shipment from `prodigi_us`, and totals reconcile in USD. Keep the gate off if Prodigi aggregates duplicate SKUs, splits the shipment, changes approved pricing, or omits required quote data. Supplier tax can appear on the final invoice even when a quote shows zero.
 
 After separate activation approval, `STUDIO_BUNDLES_ENABLED=true` is the explicit Netlify Functions opt-in. Authenticated admin action `bundle-disable` stops new bundle reviews and links without pausing individual print checkout or preventing paid orders from being fulfilled. `bundle-enable` requires `confirm: "resume-bundle-checkout"` and the environment opt-in. A previously issued Square link may still be paid.

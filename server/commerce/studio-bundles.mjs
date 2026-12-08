@@ -8,10 +8,11 @@ export const bundleTitle = 'Forest & Flowers — The Complete Studio Collection'
 export const bundleArtworks = Object.freeze([...catalog.bundleArtworkIds]);
 
 const rules = {
-  '9x12': { landed: 9000, retained: 6000, customer: 21000 },
-  '12x16': { landed: 9500, retained: 20000, customer: 42500 },
+  '9x12': { landed: 9000, customer: 21000 },
+  '12x16': { landed: 9500, customer: 42500 },
 };
 const shipping = 1285;
+const minimumRetainedCents = 500;
 const validCents = value => Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000;
 const unavailable = message => new StudioError(409, message, 'BUNDLE_FINANCIAL_HOLD');
 
@@ -86,6 +87,6 @@ export function bundleMargin(order, actualFee = 0, currentItems = order.bundleIt
   const reservedFee = Math.floor((order.totalCents * 480 + 9999) / 10000) + 30;
   const result = bundleAllocation({ merchandise: catalog.bundlePrices[order.size], freight: shipping,
     fees: Math.max(reservedFee, actualFee), landed: rule.landed, itemCosts: currentItems });
-  if (result.retainedCents < rule.retained) throw unavailable('The bundle cannot meet its approved contribution minimum.');
+  if (result.retainedCents < minimumRetainedCents) throw unavailable('The bundle cannot meet its approved contribution minimum.');
   return result;
 }
