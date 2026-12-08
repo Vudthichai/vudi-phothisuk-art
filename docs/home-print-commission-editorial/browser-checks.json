@@ -1,0 +1,26 @@
+{
+  "1440": {
+    "homeNoOverflow": true,
+    "availablePrintsFirst": true,
+    "studioNavigation": true,
+    "spotifyInitiallyUnloaded": true
+  },
+  "768": {
+    "homeNoOverflow": true,
+    "availablePrintsFirst": true,
+    "studioNavigation": true,
+    "spotifyInitiallyUnloaded": true
+  },
+  "390": {
+    "homeNoOverflow": true,
+    "availablePrintsFirst": true,
+    "studioNavigation": true,
+    "spotifyInitiallyUnloaded": true
+  },
+  "320": {
+    "homeNoOverflow": true,
+    "availablePrintsFirst": true,
+    "studioNavigation": true,
+    "spotifyInitiallyUnloaded": true
+  }
+}

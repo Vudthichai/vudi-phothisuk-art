@@ -3,14 +3,14 @@ import { ArtistProcessVideo } from './ArtistProcessVideo';
 import { OriginalPrice } from '../components/OriginalPrice';
 import { RoomStudy } from '../components/RoomStudy';
 import { MotherNature } from '../components/MotherNature';
-import { RegalPreview } from '../components/RegalPreview';
+import { HomeExhibition, HomeSelectedCollections, HomeStudioEditions, HomeCommissions } from '../home/HomeEditorial';
 import { AvailableArt } from './AvailableArt';
 import { ExhibitionsPage } from './Exhibitions';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import './Home.css';
 import './Contact.css';
 import './About.css';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { collections, findCollection, informationPages } from '../data';
 import { Gallery, ArtworkViews } from '../components/Gallery';
 import { RegalCollection } from '../components/RegalCollection';
@@ -31,28 +31,6 @@ export function CollectionLinks() {
   ))}</div>;
 }
 export function Home() {
-  const ocean = findCollection('oceans')!.artworks.find(art => art.slug === 'the-oceans')!;
-  const oceansFeature = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const section = oceansFeature.current;
-    if (!section || typeof IntersectionObserver === 'undefined' ||
-      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ||
-      section.getBoundingClientRect().top < window.innerHeight) return;
-
-    const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return;
-      section.dataset.reveal = 'shown';
-      observer.disconnect();
-    }, { rootMargin: '0px 0px -8% 0px' });
-    section.dataset.reveal = 'pending';
-    observer.observe(section);
-    return () => {
-      observer.disconnect();
-      delete section.dataset.reveal;
-    };
-  }, []);
-
   return <div className="forest-home">
     <PageMeta title="Home" description="Make some art today. Explore dimensional mixed-media paintings and the stories behind the work of Vudi Phothisuk."/>
     <section className="forest-opening" aria-labelledby="home-title">
@@ -60,19 +38,11 @@ export function Home() {
       <MotherNature/>
     </section>
     <section className="forest-introduction" aria-labelledby="forest-title"><p className="eyebrow">Forest & Flowers</p><div><h2 id="forest-title">A presence within the forest.</h2><p>A hidden goddess emerges from leaves, vines, and flowers. Beside her, a pale river winds between densely textured mountains.</p><p><em>Mother Nature</em> considers our dependence on the natural world—and the difference between appreciating nature and believing we control it.</p><p className="forest-small">The complete Forest &amp; Flowers collection brings that attention to the natural world into ten paintings. <Link className="text-link" to="/collections/forest-and-flowers">Explore Forest &amp; Flowers</Link></p></div></section>
-    <section ref={oceansFeature} className="home-ocean-feature" id="home-paintings" aria-labelledby="home-ocean-title">
-      <RoomStudy artwork={ocean} sceneOnly/>
-      <div className="home-ocean-copy">
-        <div className="home-ocean-description">
-          <p className="eyebrow home-ocean-eyebrow">Selected Collection</p>
-          <h2 id="home-ocean-title">The Oceans</h2>
-          <p>Shorelines, breaking waves, and the movement of water, expressed through sculptural texture.</p>
-        </div>
-        <Link className="text-link" to="/collections/oceans" aria-label="Explore The Oceans">Explore the Collection</Link>
-      </div>
-    </section>
-    <RegalPreview/>
-    <section className="forest-closing"><div><img className="forest-monogram" src="/brand/msat-floral.png" alt="Make some art today floral monogram" width="96" height="96" loading="lazy"/><p className="eyebrow">Behind the work</p><h2>Made with depth.<br/>And something to say.</h2><p>I’m Vudi Phothisuk. My paintings bring landscape, memory, and emotion into sculpted surfaces, layered color, and changing light.</p></div><div><p>Curious about a painting, or imagining something personal?</p><a className="text-link" href="mailto:vudiphothisukart@gmail.com?subject=Artwork%20%26%20commission%20conversation">Talk with Vudi</a></div></section>
+    <HomeExhibition/>
+    <HomeSelectedCollections/>
+    <HomeStudioEditions/>
+    <HomeCommissions/>
+    <section className="forest-closing home-artist-introduction" aria-labelledby="home-artist-title"><img className="forest-monogram" src="/brand/msat-floral.png" alt="Make some art today floral monogram" width="96" height="96" loading="lazy"/><div><p className="eyebrow">Behind the work</p><h2 id="home-artist-title">Made with depth.<br/>And something to say.</h2><p>I’m Vudi Phothisuk. My paintings bring landscape, memory, and emotion into sculpted surfaces, layered color, and changing light.</p></div><div className="home-artist-links"><Link className="text-link" to="/about/">Meet the artist</Link><a className="text-link" href="mailto:vudiphothisukart@gmail.com?subject=Artwork%20%26%20commission%20conversation">Talk with Vudi</a></div></section>
     <StudioPlaylist/>
   </div>;
 }
