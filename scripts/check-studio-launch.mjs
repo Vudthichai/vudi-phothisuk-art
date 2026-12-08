@@ -1,3 +1,5 @@
+import { bundleMargin } from '../server/commerce/studio-bundles.mjs';
+import { contribution } from '../server/commerce/studio-promotion-margin.mjs';
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -171,11 +173,12 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
       const [line] = body.items;
       const usd = cents => ({ amount: (cents / 100).toFixed(2), currency: 'USD' });
       const production = line.catalogueVariantId.endsWith('9X12') ? 1300 : 1400;
+      const lineItems = body.items.map((item, index) => ({ id: badQuoteLineId ? null : 'line-' + index, ...item, unitPrice: usd(production), lineTotal: usd(production * item.quantity) }));
       return Response.json({ data: {
-        lineItems: [{ id: badQuoteLineId ? null : 'line', ...line }], shipments: [{ itemIds: ['line'], fulfillmentLocation: { countryCode: 'US', labCode: 'prodigi_us' } }],
+        lineItems, shipments: [{ itemIds: lineItems.map(item => item.id), fulfillmentLocation: { countryCode: 'US', labCode: 'prodigi_us' } }],
         shippingOptions: destinationOptions,
-        items: usd(production), shipping: usd(destinationShipping), tax: usd(180),
-        total: usd(production + 180 + destinationShipping),
+        items: usd(production * body.items.length), shipping: usd(destinationShipping), tax: usd(180),
+        total: usd(production * body.items.length + 180 + destinationShipping),
       } });
     }
     if (url.hostname === 'api.prodigi.com') {
@@ -193,8 +196,8 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
         const key = init.headers['Idempotency-Key'];
         assert.equal(key.length, 64);
         if (!drafts.has(key)) drafts.set(key, {
-          ...body, items: body.items.map(item => ({
-            ...item, id: 'item-1', status: 'pending',
+          ...body, items: body.items.map((item, index) => ({
+            ...item, id: 'item-' + (index + 1), status: 'pending',
             assets: item.assets.map(asset => ({ ...asset, status: 'NotYetDownloaded' })),
           })),
           id: `prodigi-${drafts.size + 1}`, status: 'draft', allowedActions: ['submit'],
@@ -1114,4 +1117,306 @@ test('Google failures cannot block fulfillment and supplier failures do not hide
   assert.equal((await g.notify(g.pay(second.orderId))).status, 502);
   assert.equal(g.drafts.size, 0);
   assert.equal(g.purchases.length, 1);
+});
+
+const forestCampaignPolicy = { ...launchPolicy, square: policy.square, origins: policy.origins };
+const forestCampaignEnd = Date.parse('2027-01-01T05:00:00Z');
+
+test('FOREST40 prices all five artworks and both sizes, verifies payment and preserves draft contents', async t => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-15T12:00:00Z'));
+  const f = fixture({ GA4_MEASUREMENT_PROTOCOL_SECRET: 'mock-secret' }, 'production', forestCampaignPolicy);
+  const notify = id => f.notify(id, undefined, 'COMPLETED', new Date(Date.now()).toISOString());
+  f.setCounty('42101');
+  const retained = {
+    'mother-nature': [748, 3492], 'ethereal-bloom': [748, 3492], 'tiger-lily': [748, 3492],
+    '75-leaves': [187, 873], 'a-forest-forgotten': [598, 2793],
+  };
+  for (const artwork of Object.keys(catalog.artworks)) {
+    for (const [size, originalPrintCents, printCents, discountCents, taxCents] of [
+      ['9x12', 4500, 2700, 1800, 319], ['12x16', 9500, 5700, 3800, 559],
+    ]) {
+      const input = customer({ artwork, size, promotionCode: ' forest40 ' });
+      const reviewed = await f.post('review', input);
+      assert.equal(reviewed.status, 200, await reviewed.clone().text());
+      const review = await reviewed.json();
+      const totalCents = printCents + 1285 + taxCents;
+      assert.equal(review.promotionCode, 'FOREST40');
+      assert.deepEqual([review.originalPrintCents, review.printCents, review.discountCents, review.shippingCents,
+        review.taxCents, review.totalCents], [originalPrintCents, printCents, discountCents, 1285, taxCents, totalCents]);
+      const checkoutInput = { reviewId: review.reviewId, analytics: analyticsConsent, promotionCode: 'ignored' };
+      const link = await f.post('checkout', checkoutInput);
+      assert.equal(link.status, 200, await link.clone().text());
+      const { orderId } = await link.json();
+      assert.equal((await (await f.post('checkout', checkoutInput)).json()).orderId, orderId);
+      assert.equal(f.orders.get(orderId).line_items[0].base_price_money.amount, printCents);
+      const record = f.records.get('order-' + orderId).data;
+      assert.equal(record.promotionCode, 'FOREST40');
+      assert.equal(record.discountCents, discountCents);
+      assert.equal(record.promotionMargin.minimumCents, artwork === '75-leaves' && size === '9x12' ? 100 : 500);
+      assert.equal(record.promotionMargin.remainingCents, retained[artwork][size === '9x12' ? 0 : 1]);
+      assert.equal(record.promotionMargin.revenueCents, printCents + 1285);
+      const wrong = { amount: 1, currency: 'USD' };
+      assert.equal((await notify(f.pay(orderId, { amount_money: wrong, total_money: wrong }))).status, 502);
+      assert.equal(f.records.get('order-' + orderId).data.prodigiId, undefined);
+      await f.admin({ action: 'promotion-disable' });
+      const payment = f.pay(orderId);
+      assert.equal((await notify(payment)).status, 200);
+      assert.equal((await notify(payment)).status, 200);
+      const draft = [...f.drafts.values()].find(order => order.merchantReference === orderId);
+      assert.equal(draft.items[0].sku, catalog.variants[size]);
+      assert.equal(draft.items[0].quantity, 1);
+      assert(draft.items[0].assets[0].url.includes(artwork));
+      assert.equal(f.submits(), 0);
+      const analytics = f.purchases.at(-1).events[0].params;
+      assert.deepEqual([analytics.value, analytics.coupon, analytics.items[0].discount],
+        [printCents / 100, 'FOREST40', discountCents / 100]);
+      await f.admin({ action: 'promotion-enable' });
+    }
+  }
+  assert.equal(f.drafts.size, 10);
+  assert.equal(f.purchases.length, 10);
+});
+
+test('FOREST40 rejects invalid, stacked, disabled and expired codes before creating a link', async t => {
+  let current = forestCampaignEnd - 60_000;
+  t.mock.method(Date, 'now', () => current);
+  const f = fixture({}, 'production', forestCampaignPolicy);
+  const input = customer({ promotionCode: 'FOREST40' });
+  for (const promotionCode of ['wrong', 'FOREST40,FOREST40', ['FOREST40']]) {
+    assert.equal((await f.post('review', { ...input, promotionCode })).status, 400);
+  }
+  assert.equal((await f.post('review', { ...input, artwork: 'dragon-lily' })).status, 400);
+  assert.equal((await f.post('admin', { action: 'promotion-disable' })).status, 401);
+  const review = await (await f.post('review', input)).json();
+  assert.equal(review.expires, forestCampaignEnd);
+  assert.equal((await (await f.admin({ action: 'promotion-disable' })).json()).enabled, false);
+  assert.equal((await f.post('review', input)).status, 400);
+  assert.equal((await f.post('checkout', { reviewId: review.reviewId })).status, 409);
+  const regular = await f.post('review', { ...input, promotionCode: '' });
+  assert.equal((await regular.json()).printCents, 4500);
+  assert.equal((await (await f.admin({ action: 'promotion-enable' })).json()).enabled, true);
+  current = forestCampaignEnd;
+  assert.equal((await f.post('review', input)).status, 400);
+  assert.equal((await f.post('checkout', { reviewId: review.reviewId })).status, 409);
+  assert.equal((await (await f.admin({ action: 'promotion-enable' })).json()).enabled, false);
+  assert.equal(f.orders.size, 0);
+});
+
+test('donations round up in cents and use positive realized contribution after fees and landed costs', () => {
+  const inputs = { revenueCents: 3985, feeCents: 237, landedCents: 3000 };
+  assert.equal(contribution({ artwork: 'a-forest-forgotten', ...inputs }).donationCents, 150);
+  assert.equal(contribution({ artwork: '75-leaves', ...inputs }).donationCents, 561);
+  assert.equal(contribution({ artwork: '75-leaves', ...inputs, landedCents: 4000 }).donationCents, 0);
+  assert.equal(contribution({ artwork: 'unmapped', ...inputs }), null);
+  assert.equal(contribution({ artwork: '75-leaves', ...inputs, feeCents: 2.5 }), null);
+});
+
+test('missing or stressed fee reserve blocks the discount without creating a regular-price link', async t => {
+  t.mock.method(Date, 'now', () => forestCampaignEnd - 60_000);
+  for (const promotionFeeReserve of [undefined, { basisPoints: 950, fixedCents: 30 }]) {
+    const f = fixture({}, 'production', { ...forestCampaignPolicy, promotionFeeReserve });
+    const order = customer({ artwork: 'a-forest-forgotten', promotionCode: 'FOREST40' });
+    const rejected = await f.post('review', order);
+    assert.equal(rejected.status, 409);
+    assert.match((await rejected.json()).error, /selection is unchanged/i);
+    assert.equal(f.orders.size, 0);
+    assert.equal((await f.purchase({ ...order, promotionCode: '' })).status, 200);
+  }
+});
+
+test('promotion dashboard preparation rechecks supplier costs, actual fees and the saved floor based on capture time', async t => {
+  let clock = forestCampaignEnd - 60_000;
+  t.mock.method(Date, 'now', () => clock);
+  const f = fixture({}, 'production', forestCampaignPolicy);
+  const { orderId } = await (await f.purchase(customer({ artwork: '75-leaves', promotionCode: 'FOREST40' }))).json();
+  const paymentDetails = captured => ({
+    card_details: { card_payment_timeline: { captured_at: new Date(captured).toISOString() } },
+    created_at: new Date(forestCampaignEnd - 90_000).toISOString(),
+    updated_at: new Date(forestCampaignEnd + 60_000).toISOString(),
+  });
+  const paymentId = f.pay(orderId, paymentDetails(clock));
+  assert.equal((await f.notify(paymentId, undefined, 'COMPLETED', new Date(clock).toISOString())).status, 200);
+  clock = forestCampaignEnd + 60_000;
+  const supplier = [...f.drafts.values()][0];
+  const record = f.records.get('order-' + orderId).data;
+  const usd = amount => ({ currency: 'USD', amount });
+  const prepare = () => f.admin({ action: 'prepare-dashboard', confirm: 'prepare-dashboard-fulfillment', orderId });
+  supplier.totals = { total: usd('25.85') };
+  assert.equal((await (await prepare()).json()).code, 'PROMOTION_COST_UNVERIFIED');
+  supplier.totals = { items: usd('13.00'), shipping: usd('12.85'), tax: usd('4.16'), total: usd('30.01') };
+  assert.equal((await (await prepare()).json()).code, 'SUPPLIER_ORDER_LIMIT');
+  supplier.totals = { items: usd('13.00'), shipping: usd('12.85'), tax: usd('1.81'), total: usd('27.66') };
+  f.setDestinationShipping(1500);
+  assert.equal((await prepare()).status, 409);
+  f.setDestinationShipping(1285);
+  const originalMargin = record.promotionMargin;
+  delete record.promotionMargin;
+  assert.equal((await (await prepare()).json()).code, 'PROMOTION_COST_UNVERIFIED');
+  record.promotionMargin = originalMargin;
+  const timely = await prepare();
+  assert.equal(timely.status, 200);
+  assert.equal((await timely.json()).promotionMargin.minimumCents, 100);
+
+  f.pay(orderId, { ...paymentDetails(forestCampaignEnd - 1), processing_fee: [{ amount_money: { currency: 'USD', amount: 350 } }] });
+  const higherFee = await prepare();
+  assert.equal(higherFee.status, 200);
+  assert.equal((await higherFee.json()).promotionMargin.feeCents, 350);
+
+  f.pay(orderId, { ...paymentDetails(forestCampaignEnd - 1), processing_fee: [{ amount_money: { currency: 'USD', amount: 650 } }] });
+  assert.equal((await (await prepare()).json()).code, 'PROMOTION_MARGIN_HOLD');
+
+  for (const capture of [undefined, forestCampaignEnd, forestCampaignEnd + 1000]) {
+    f.pay(orderId, capture === undefined ? { created_at: paymentDetails(clock).created_at } : paymentDetails(capture));
+    assert.equal((await (await prepare()).json()).code, 'PROMOTION_MARGIN_HOLD');
+  }
+  f.pay(orderId, paymentDetails(forestCampaignEnd - 1));
+  assert.equal(f.submits(), 0);
+
+  const reconcile = () => f.admin({ action: 'reconcile-promotion', confirm: 'reconcile-settled-promotion', orderId,
+    settledSquareFeeCents: 155, finalSupplierInvoiceCents: 2766 });
+  assert.equal((await reconcile()).status, 409);
+  supplier.status = 'shipped';
+  const result = await reconcile();
+  assert.equal(result.status, 200);
+  const { promotionReconciliation } = await result.json();
+  assert.equal(promotionReconciliation.beforeDonationCents, 1064);
+  assert.equal(promotionReconciliation.donationCents, 798);
+  assert.equal(f.records.get('order-' + orderId).data.promotionReconciliation.remainingCents, 266);
+  assert.equal(f.submits(), 0);
+});
+
+test('a new fee allowance is enforced before checkout even after a successful review', async t => {
+  t.mock.method(Date, 'now', () => forestCampaignEnd - 60_000);
+  const terms = structuredClone(forestCampaignPolicy);
+  const f = fixture({}, 'production', terms);
+  const input = customer({ artwork: 'a-forest-forgotten', promotionCode: 'FOREST40' });
+  const review = await f.post('review', input);
+  assert.equal(review.status, 200);
+  terms.promotionFeeReserve.basisPoints = 950;
+  const { reviewId } = await review.json();
+  const result = await f.post('checkout', { reviewId });
+  assert.equal(result.status, 409);
+  assert.equal((await result.json()).code, 'PROMOTION_MARGIN_FLOOR');
+  assert.equal(f.orders.size, 0);
+});
+
+test('a Square link issued before FOREST40 expires cannot carry the $1 floor on a late capture', async t => {
+  let clock = forestCampaignEnd - 60_000;
+  t.mock.method(Date, 'now', () => clock);
+  const f = fixture({}, 'production', forestCampaignPolicy);
+  const input = customer({ artwork: '75-leaves', promotionCode: 'FOREST40' });
+  const link = await f.purchase(input);
+  assert.equal(link.status, 200);
+  const { orderId } = await link.json();
+  assert.equal(f.records.get('order-' + orderId).data.promotionMargin.minimumCents, 100);
+
+  clock = forestCampaignEnd + 1000;
+  const paymentId = f.pay(orderId, {
+    created_at: new Date(forestCampaignEnd - 1000).toISOString(),
+    card_details: { card_payment_timeline: { captured_at: new Date(clock).toISOString() } },
+  });
+  assert.equal((await f.notify(paymentId, undefined, 'COMPLETED', new Date(clock).toISOString())).status, 200);
+  const supplier = [...f.drafts.values()][0];
+  const usd = amount => ({ currency: 'USD', amount });
+  supplier.totals = { items: usd('13.00'), shipping: usd('12.85'), tax: usd('1.81'), total: usd('27.66') };
+  const outcome = await f.admin({ action: 'prepare-dashboard', confirm: 'prepare-dashboard-fulfillment', orderId });
+  assert.equal(outcome.status, 409);
+  assert.equal((await outcome.json()).code, 'PROMOTION_MARGIN_HOLD');
+  assert.equal((await f.post('review', input)).status, 400);
+  assert.equal(f.orders.size, 1);
+  assert.equal(f.submits(), 0);
+});
+
+test('bundle gate is independent of individual checkout and refuses promotions and invalid selections', async () => {
+  const bundle = customer({ artwork: 'complete-studio-collection' });
+  const off = fixture({}, 'production', forestCampaignPolicy);
+  assert.equal((await off.post('review', bundle)).status, 503);
+  const f = fixture({ STUDIO_BUNDLES_ENABLED: 'true' }, 'production', forestCampaignPolicy);
+  assert.equal((await (await f.status()).json()).bundles, true);
+  assert.equal((await f.post('review', { ...bundle, promotionCode: 'FOREST40' })).status, 400);
+  for (const change of [{ quantity: 2 }, { size: '9x13' }]) {
+    assert((await f.post('review', { ...bundle, ...change })).status >= 400);
+  }
+  f.invalidateQuoteLineId();
+  assert.equal((await f.post('review', bundle)).status, 409);
+  await f.admin({ action: 'bundle-disable' });
+  assert.equal((await f.post('review', bundle)).status, 503);
+  assert.equal((await (await f.status()).json()).checkout, true);
+  assert.equal(f.orders.size, 0);
+});
+
+for (const [size, merchandise, production, landed, sku, feeAtFloor, maxTaxCharge, projectedRetained] of [
+  ['9x12', 18000, '65.00', 9000, 'GLOBAL-PAP-9X12', 9667, 20829, 7495],
+  ['12x16', 38000, '70.00', 9500, 'GLOBAL-PAP-12X16', 29167, 42429, 22451],
+]) {
+  test('verified bundle ' + size + ' binds five files once and holds on cost or funding discrepancies', async () => {
+    const f = fixture({ STUDIO_BUNDLES_ENABLED: 'true' }, 'production', forestCampaignPolicy);
+    const result = await f.purchase(customer({ artwork: 'complete-studio-collection', size, zip: '15213' }));
+    assert.equal(result.status, 200, await result.clone().text());
+    const { orderId } = await result.json();
+    const paymentId = f.pay(orderId, { processing_fee: [{ amount_money: { amount: 500, currency: 'USD' } }] });
+    assert.equal((await f.notify(paymentId)).status, 200);
+    assert.equal((await f.notify(paymentId)).status, 200);
+    assert.equal(f.drafts.size, 1);
+    assert.equal(f.draftCalls.length, 1);
+    const record = f.records.get('order-' + orderId).data;
+    assert.equal(record.unitCents, merchandise);
+    assert.equal(record.shippingCents, 1285);
+    assert.equal(record.taxCents, Math.round(merchandise * .07) + Math.round(1285 * .07));
+    const draft = [...f.drafts.values()][0];
+    assert.equal(draft.submit, false);
+    assert.equal(draft.items.length, 5);
+    const urls = draft.items.map(item => {
+      assert.equal(item.sku, sku);
+      assert.equal(item.quantity, 1);
+      assert.equal(item.assets.length, 1);
+      return item.assets[0].url;
+    });
+    assert.equal(new Set(urls).size, 5);
+    for (const url of urls) assert.equal((await f.download(url)).status, 200);
+    assert.equal(record.bundleMargin.lines.reduce((sum, line) => sum + line.revenueCents, 0), merchandise + 1285);
+    assert.equal(record.bundleMargin.lines.reduce((sum, line) => sum + line.landedCents, 0), landed);
+    assert.equal(record.bundleMargin.lines.filter(line => line.donationCents > 0).length, 2);
+    const prepare = fields => f.admin({ action: 'prepare-dashboard', confirm: 'prepare-dashboard-fulfillment', orderId, ...fields });
+    const funds = { confirmFunds: 'verified-available-funds', availableFundsCents: landed };
+    const usd = amount => ({ currency: 'USD', amount });
+    draft.totals = { items: usd(production), shipping: usd('12.85'), tax: usd('1.80'), total: usd((Number(production) + 14.65).toFixed(2)) };
+    assert.equal((await (await prepare()).json()).code, 'BUNDLE_FUNDS_UNVERIFIED');
+    const prepared = await prepare(funds);
+    assert.equal(prepared.status, 200, await prepared.clone().text());
+    const originalTotal = draft.totals.total;
+    draft.totals.total = usd('100.00');
+    assert.equal((await (await prepare(funds)).json()).code, 'SUPPLIER_CAP');
+    draft.totals.total = originalTotal;
+    const projection = bundleMargin({ ...record, totalCents: maxTaxCharge });
+    assert.equal(projection.retainedCents, projectedRetained);
+    assert.equal(projection.lines.reduce((sum, line) => sum + line.landedCents, 0), landed);
+    f.pay(orderId, { processing_fee: [{ amount_money: { amount: feeAtFloor, currency: 'USD' } }] });
+    const atFloor = await prepare(funds);
+    assert.equal(atFloor.status, 200, await atFloor.clone().text());
+    assert.equal((await atFloor.json()).bundleMargin.retainedCents, 500);
+    f.pay(orderId, { processing_fee: [{ amount_money: { amount: feeAtFloor + 1, currency: 'USD' } }] });
+    assert.equal((await (await prepare(funds)).json()).code, 'BUNDLE_FINANCIAL_HOLD');
+    draft.status = 'shipped';
+    const reconciled = await f.admin({
+      action: 'reconcile-bundle', confirm: 'reconcile-settled-bundle', orderId,
+      settledSquareFeeCents: 589, finalSupplierInvoiceCents: Math.round((Number(production) + 14.65) * 100),
+      actualArtworkCosts: record.bundleItemCosts,
+    });
+    assert.equal(reconciled.status, 200, await reconciled.clone().text());
+    const { bundleReconciliation } = await reconciled.json();
+    assert.equal(bundleReconciliation.lines.reduce((sum, line) => sum + line.feeCents, 0), 589);
+    assert.equal(bundleReconciliation.lines.reduce((sum, line) => sum + line.landedCents, 0), Math.round((Number(production) + 14.65) * 100));
+    assert.equal(f.submits(), 0);
+  });
+}
+
+test('a bundle payment amount mismatch cannot create a supplier draft', async () => {
+  const f = fixture({ STUDIO_BUNDLES_ENABLED: 'true' }, 'production', forestCampaignPolicy);
+  const link = await f.purchase(customer({ artwork: 'complete-studio-collection' }));
+  assert.equal(link.status, 200);
+  const { orderId } = await link.json();
+  const paid = f.pay(orderId, { amount_money: { amount: 4500, currency: 'USD' } });
+  assert.equal((await f.notify(paid)).status, 502);
+  assert.equal(f.draftCalls.length, 0);
 });

@@ -64,3 +64,19 @@ unchanged approved room image references, integrated print giving on both origin
 contexts, preserved original pledge/Not for Sale, and no horizontal overflow or
 runtime exceptions. Desktop/mobile screenshots are provided in the task response.
 Actual iOS Safari hardware was not available.
+
+## Bundle release gate and dashboard operations
+
+Both sizes require at least $5 in retained contribution after reserved processing
+fees, the full landed supplier allowance and donations. At the highest supported
+retail tax rate, projected retained contribution is $74.95 for 9 × 12 at its $90
+supplier allowance and $224.51 for 12 × 16 at its $95 allowance. Collected sales
+tax is excluded from revenue and included in the charge used to reserve fees.
+
+Bundle checkout defaults off. Before release, run `python3 scripts/quote-studio-bundles.py` with the unmodified Prodigi live key at the private prompt. It calls only the v5 quote endpoint and samples four public addresses. Verify five distinct quantity-one quote lines match the size, all five line IDs belong to one Standard shipment from `prodigi_us`, and totals reconcile in USD. Keep the gate off if Prodigi aggregates duplicate SKUs, splits the shipment, changes approved pricing, or omits required quote data. Supplier tax can appear on the final invoice even when a quote shows zero.
+
+After separate activation approval, `STUDIO_BUNDLES_ENABLED=true` is the explicit Netlify Functions opt-in. Authenticated admin action `bundle-disable` stops new bundle reviews and links without pausing individual print checkout or preventing paid orders from being fulfilled. `bundle-enable` requires `confirm: "resume-bundle-checkout"` and the environment opt-in. A previously issued Square link may still be paid.
+
+Before manually submitting a bundle in Prodigi, verify cleared funds for the supplier payment method and run the authenticated `prepare-dashboard` action with the Square order ID, `confirm: "prepare-dashboard-fulfillment"`, `confirmFunds: "verified-available-funds"`, and the verified balance as integer `availableFundsCents`. Compare the dashboard contents and total again before submitting. Stop if the application returns a hold. This confirmation is an operator attestation. It cannot check the actual bank balance or prevent direct dashboard actions. Use `refresh` to reconcile supplier status.
+
+After shipment or completion, use authenticated `reconcile-bundle` with the Square order ID, `confirm: "reconcile-settled-bundle"`, `settledSquareFeeCents`, `finalSupplierInvoiceCents` (including supplier tax), and `actualArtworkCosts` mapping the five catalog artwork IDs to their item-level costs in cents. The returned allocations reconcile the full order amounts and determine the realized donations. The reconciliation records amounts without transferring funds.

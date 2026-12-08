@@ -37,8 +37,8 @@ const bundleEditions = catalog.bundleArtworkIds.map(artworkId => {
   return edition;
 });
 export const studioCollectionBundle = {
-  id: 'studio-forest-and-flowers-collection',
-  title: 'Forest & Flowers — Studio Edition Collection',
+  id: 'complete-studio-collection',
+  title: 'Forest & Flowers — The Complete Studio Collection',
   editionIds: bundleEditions.map(edition => edition.id),
   // Approved gallery-wall photography can be supplied later; null renders nothing.
   galleryWallImage: null as ForestImage | null,

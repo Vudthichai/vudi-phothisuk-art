@@ -219,3 +219,61 @@ displayed as Coming Soon at $180 and $380. Five-print quote baselines are
 $77.85 and $82.85, respectively, before any post-submit supplier tax.
 Proposed landed allowances of $90 and $95 require separate approval and
 are not active. Verify five separate artwork lines before enabling bundles.
+
+## FOREST40 promotion
+
+The code applies to one Studio Print in live checkout through the end of
+December 31, 2026 Eastern time. New discounted Square links stop at midnight
+Eastern on January 1, 2027. The server rechecks the promotion when a reviewed
+order proceeds to Square. Size prices on the site remain $45 and $95.
+
+Use the existing authenticated `studio_admin` helper with the **production**
+origin and its admin token. Disable the promotion without redeploying with
+`studio_admin '{"action":"promotion-disable"}'`. Confirm the response says
+`"enabled":false`. Before the cutoff, `{"action":"promotion-enable"}` restores
+it. This control does not stop regular checkout.
+
+An already-issued Square payment link can remain payable after the promotion
+closes. Use the authenticated `list` action to identify FOREST40 orders with
+unpaid links and reconcile or deactivate those links in Square when a hard
+cutoff is needed. A valid payment on an existing link is still verified and
+fulfilled at the amount already quoted.
+
+### Promotional contribution and donation reconciliation
+
+FOREST40 requires at least $5 projected contribution after the Square fee
+reserve, approved landed supplier allowance, and donation. Only the
+75 Leaves 9 × 12 campaign combination uses a $1 floor. New links stop at the
+campaign cutoff. An order keeps its saved $1 floor after the cutoff only when
+Square verifies the payment as completed and its card payment timeline shows
+capture before the cutoff. A late capture or missing capture timestamp uses
+the $5 floor and may require manual review. Square's payment creation and
+update timestamps do not establish capture time. Existing non-promotional
+orders continue through their normal safeguards.
+
+The Square fee reserve is 4.8% of the full card charge plus $0.30, rounded up.
+It is a planning allowance, not a confirmed account ceiling. Supplier reserves
+are $30 and $31, inclusive of any supplier tax. Dashboard preparation checks
+the draft's USD item, shipping and tax breakdown against a fresh destination
+quote and both allowances. It recalculates contribution and uses the larger of
+the current reserve, the saved reserve, and verified Square processing fees
+when available. A required hold means do not submit directly in Prodigi.
+Compare the current draft, any final tax estimate, and available funds before
+every manual submission. Quotes are estimates. Known post-submission tax has
+exceeded a $0 tax quote in the past.
+
+Use merchandise and customer shipping, minus processing fees and landed
+supplier costs, as the donation basis. Exclude customer sales tax. Apply the
+existing donation percentage to positive contribution and round up to a cent.
+After shipping and settlement, use final statements, including the Prodigi
+invoice, to reconcile the donation through the authenticated admin endpoint.
+The recorded reconciliation does not pay a donation or change either provider.
+
+```sh
+studio_admin '{"action":"reconcile-promotion","confirm":"reconcile-settled-promotion","orderId":"<Square order ID>","settledSquareFeeCents":155,"finalSupplierInvoiceCents":2766}'
+```
+
+The cents above are examples. Use the actual settled amounts and verify the
+order has no refund or dispute before recording. Reconcile later adjustments
+against the statements and donation ledger manually. Do not remit based on
+the projected amount or a draft supplier total.

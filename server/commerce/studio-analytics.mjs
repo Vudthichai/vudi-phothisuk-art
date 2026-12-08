@@ -21,7 +21,7 @@ export function purchaseConsent(input) {
 }
 
 export function purchasePayload(order) {
-  const title = Object.hasOwn(catalog.artworks, order.artwork) && catalog.artworks[order.artwork];
+  const title = order.artwork === 'complete-studio-collection' ? 'Forest & Flowers — The Complete Studio Collection' : Object.hasOwn(catalog.artworks, order.artwork) && catalog.artworks[order.artwork];
   if (!title) throw new Error('Unknown artwork');
   return {
     client_id: order.analytics.clientId,
@@ -32,8 +32,10 @@ export function purchasePayload(order) {
       engagement_time_msec: 1,
       currency: 'USD', value: order.unitCents * order.quantity / 100,
       shipping: order.shippingCents / 100, tax: order.taxCents / 100,
+      ...(order.promotionCode && { coupon: order.promotionCode }),
       items: [{ item_id: order.artwork, item_name: title, item_variant: order.size,
-        quantity: order.quantity, price: order.unitCents / 100 }],
+        quantity: order.quantity, price: order.unitCents / 100,
+        ...(order.promotionCode && { coupon: order.promotionCode, discount: order.discountCents / 100 }) }],
     } }],
   };
 }

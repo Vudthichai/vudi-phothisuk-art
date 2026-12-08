@@ -170,12 +170,14 @@ export async function checkoutAnalytics() {
 }
 
 export function trackPrint(event: 'view_item' | 'select_print_size' | 'begin_checkout',
-  artwork: string, title: string, size: string, cents: number, totals?: { shippingCents: number; taxCents: number }) {
+  artwork: string, title: string, size: string, cents: number, totals?: { shippingCents: number; taxCents: number; promotionCode?: string; discountCents?: number }) {
   emit(event, {
     currency: 'USD', value: cents / 100,
     ...(event === 'begin_checkout' && { transport_type: 'beacon' }),
     ...(totals && { shipping: totals.shippingCents / 100, tax: totals.taxCents / 100 }),
-    items: [{ item_id: artwork, item_name: title, item_variant: size, quantity: 1, price: cents / 100 }],
+    ...(totals?.promotionCode && { coupon: totals.promotionCode }),
+    items: [{ item_id: artwork, item_name: title, item_variant: size, quantity: 1, price: cents / 100,
+      ...(totals?.promotionCode && { coupon: totals.promotionCode, discount: (totals.discountCents ?? 0) / 100 }) }],
   });
 }
 

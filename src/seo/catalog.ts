@@ -2,7 +2,7 @@ import { studioPrimaryImage } from '../studio/gallery';
 import { collections, informationPages } from '../data';
 import { forestCollection } from '../forest/collection';
 import { primaryForestImage } from '../forest/types';
-import { studioEditions, studioArtwork, studioProductPath, studioBase, studioEditionTerms, studioPrice, studioSizes } from '../studio/editions';
+import { studioCollectionBundle, studioEditions, studioArtwork, studioProductPath, studioBase, studioEditionTerms, studioPrice, studioSizes } from '../studio/editions';
 import previews from '../../scripts/sharing-previews.json';
 import { certificateRecords } from '../coa/records';
 
@@ -92,9 +92,27 @@ for (const edition of studioEditions) {
   }));
   printItems.push({'@type':'ListItem',position:printItems.length+1,name:art.title,url});
 }
-pages.push(page(studioBase, 'Forest & Flowers — Studio Editions', 'Shop five individual Forest & Flowers Studio Prints by Vudi Phothisuk. Made to order in two sizes. Collection bundles are coming soon.', {
-  images: studioEditions.map(e=>{const p=studioPrimaryImage(e);return {src:p.variants.at(-1)!.src,alt:p.alt};}),
-  graph:[{'@type':'CollectionPage','@id':absolute(studioBase+'/')+'#webpage',url:absolute(studioBase+'/'),name:'Studio Editions',mainEntity:{'@type':'ItemList',itemListElement:printItems}}],
+const studioUrl = absolute(studioBase + '/');
+const collectionImages = studioEditions.map(edition => {
+  const image = studioPrimaryImage(edition);
+  return { src: image.variants.at(-1)!.src, alt: image.alt };
+});
+const bundleDescription = 'Five unsigned, open-edition, unframed Studio Prints by Vudi Phothisuk. Each collection contains one of each Forest & Flowers Studio Print in the selected size.';
+pages.push(page(studioBase, 'Forest & Flowers — Studio Editions', 'Shop five individual Forest & Flowers Studio Prints by Vudi Phothisuk. Explore the Complete Studio Collection with all five artworks in one size.', {
+  images: collectionImages,
+  graph: [
+    { '@type': 'CollectionPage', '@id': studioUrl + '#webpage', url: studioUrl, name: 'Studio Editions', mainEntity: { '@type': 'ItemList', itemListElement: printItems } },
+    { '@type': 'ProductGroup', '@id': studioUrl + '#studio-bundle-title', url: studioUrl + '#studio-bundle-title',
+      name: studioCollectionBundle.title, description: bundleDescription, brand: { '@type': 'Brand', name: 'Vudi Phothisuk Art' },
+      image: collectionImages.map(image => absolute(image.src)), productGroupID: studioCollectionBundle.id, variesBy: 'https://schema.org/size',
+      hasVariant: studioCollectionBundle.options.map(option => ({
+        '@type': 'Product', '@id': studioUrl + '#' + option.id, url: studioUrl + '#' + option.id,
+        name: studioCollectionBundle.title + ' — ' + option.sizeLabel, description: bundleDescription,
+        image: collectionImages.map(image => absolute(image.src)), size: option.sizeLabel, sku: option.id,
+        offers: { '@type': 'Offer', url: studioUrl + '#' + option.id, price: (option.priceCents / 100).toFixed(2), priceCurrency: 'USD' },
+      })),
+    },
+  ],
 }));
 for (const record of certificateRecords) {
   const art = forestCollection.artworks.find(art => art.id === record.artworkId)!;

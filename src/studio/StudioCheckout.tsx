@@ -8,6 +8,9 @@ const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' 
 type CheckoutReview = {
   reviewId: string;
   printCents: number;
+  originalPrintCents: number;
+  discountCents: number;
+  promotionCode?: string;
   shippingCents: number;
   taxCents: number;
   totalCents: number;
@@ -16,14 +19,16 @@ type CheckoutReview = {
 
 function isReview(value: CheckoutReview) {
   return /^[a-f0-9-]{36}$/.test(value.reviewId) &&
-    [value.printCents, value.shippingCents, value.taxCents, value.totalCents, value.expires]
+    [value.printCents, value.originalPrintCents, value.discountCents, value.shippingCents, value.taxCents, value.totalCents, value.expires]
       .every(amount => Number.isSafeInteger(amount) && amount >= 0) &&
+    value.originalPrintCents === value.printCents + value.discountCents &&
+    (value.discountCents > 0 ? typeof value.promotionCode === 'string' : value.promotionCode === undefined) &&
     value.totalCents === value.printCents + value.shippingCents + value.taxCents;
 }
 
 export function useStudioCheckout(allowInvite = true) {
   const inviteRef = useRef<string | undefined>(undefined);
-  const [access, setAccess] = useState<{ invite?: string } | null>(null);
+  const [access, setAccess] = useState<{ invite?: string; bundles?: boolean } | null>(null);
   useEffect(() => {
     const fragment = allowInvite ? /^#studio-test=([a-f0-9]{64})$/.exec(window.location.hash)?.[1] : undefined;
     if (fragment) {
@@ -37,7 +42,7 @@ export function useStudioCheckout(allowInvite = true) {
         if (!response.ok) return;
         const result = await response.json();
         if (result.checkout === true && (result.mode === 'live' || (result.mode === 'live-test' && invite))) {
-          setAccess(result.mode === 'live-test' ? { invite } : {});
+          setAccess(result.mode === 'live-test' ? { invite } : { bundles: result.bundles === true });
         }
       })
       .catch(() => {});
@@ -46,7 +51,7 @@ export function useStudioCheckout(allowInvite = true) {
   return access;
 }
 
-export function StudioCheckout({ artwork, title, size, invite }: { artwork: string; title: string; size: StudioSize; invite?: string }) {
+export function StudioCheckout({ artwork, title, size, invite, bundleTitles }: { artwork: string; title: string; size: StudioSize; invite?: string; bundleTitles?: string[] }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [quote, setQuote] = useState<(CheckoutReview & { size: string }) | null>(null);
@@ -102,9 +107,9 @@ export function StudioCheckout({ artwork, title, size, invite }: { artwork: stri
     }
   }
 
-  return <form className="studio-checkout" aria-describedby="studio-returns-policy" onSubmit={submit} onChange={() => setQuote(null)}>
+  return <form className="studio-checkout" aria-describedby={bundleTitles ? "studio-bundle-returns" : "studio-returns-policy"} onSubmit={submit} onChange={() => setQuote(null)}>
     <fieldset disabled={pending}>
-      <legend>{invite ? 'Private checkout test' : 'Buy this Studio Print'}</legend>
+      <legend>{invite ? 'Private checkout test' : bundleTitles ? 'Buy the Complete Studio Collection' : 'Buy this Studio Print'}</legend>
       <p>{invite ? 'This private checkout uses a real payment.' : 'Standard shipping to eligible addresses in the contiguous U.S.'}</p>
       <label>Full name <input name="name" autoComplete="name" maxLength={100} required/></label>
       <label>Email <input name="email" type="email" autoComplete="email" maxLength={254} required/></label>
@@ -113,13 +118,19 @@ export function StudioCheckout({ artwork, title, size, invite }: { artwork: stri
       <label>City <input name="city" autoComplete="address-level2" maxLength={80} required/></label>
       <label>State abbreviation <input name="state" autoComplete="address-level1" pattern="[A-Za-z]{2}" maxLength={2} required/></label>
       <label>ZIP code <input name="zip" autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" maxLength={10} required/></label>
+      {!invite && !bundleTitles && <label>Promotional code <input name="promotionCode" autoComplete="off" maxLength={32} spellCheck={false}/></label>}
+      {currentQuote && bundleTitles && <div><p>Includes one of each artwork in {size.label}</p><ul>{bundleTitles.map(artwork => <li key={artwork}>{artwork}</li>)}</ul></div>}
       {currentQuote && <dl className="studio-quote" aria-live="polite">
-        <div><dt>Print subtotal</dt><dd>{usd.format(currentQuote.printCents / 100)}</dd></div>
+        {currentQuote.promotionCode && <>
+          <div><dt>Original print price</dt><dd>{usd.format(currentQuote.originalPrintCents / 100)}</dd></div>
+          <div><dt>Discount ({currentQuote.promotionCode})</dt><dd>−{usd.format(currentQuote.discountCents / 100)}</dd></div>
+        </>}
+        <div><dt>{currentQuote.promotionCode ? 'Discounted print price' : bundleTitles ? 'Collection subtotal' : 'Print subtotal'}</dt><dd>{usd.format(currentQuote.printCents / 100)}</dd></div>
         <div><dt>Standard shipping</dt><dd>{usd.format(currentQuote.shippingCents / 100)}</dd></div>
         <div><dt>Sales tax</dt><dd>{usd.format(currentQuote.taxCents / 100)}</dd></div>
         <div><dt>Total (USD)</dt><dd>{usd.format(currentQuote.totalCents / 100)}</dd></div>
       </dl>}
-      {currentQuote && <p>Review and continue within 10 minutes.</p>}
+      {currentQuote && <p>Continue before this quote expires.</p>}
       <button type="submit">
         {pending ? 'Working…' : currentQuote ? 'Continue to Square' : 'Review shipping and total'}
       </button>

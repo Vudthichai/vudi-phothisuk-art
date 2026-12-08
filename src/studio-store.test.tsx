@@ -42,10 +42,10 @@ it('links listing cards to standalone products and rejects unknown products',()=
  render(<MemoryRouter initialEntries={['/studio-editions/missing/']}><Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes></MemoryRouter>);
  expect(screen.getByRole('heading',{name:'Page not found.'})).toBeTruthy();
 });
-it('places inquiry-only Forest originals and Studio Editions before earlier collections without changing inventory',()=>{
+it('places Studio Editions and inquiry-only Forest originals before earlier collections without changing inventory',()=>{
  const {container}=render(<MemoryRouter><AvailableArt/></MemoryRouter>);
  const groups=[...container.querySelector('.available-art')!.children].filter(n=>n.tagName==='SECTION');
- expect(groups.map(n=>n.querySelector('h2')?.textContent)).toEqual(['Forest & Flowers — Original Artworks','Forest & Flowers — Studio Editions','Earlier Collections']);
+ expect(groups.map(n=>n.querySelector('h2')?.textContent)).toEqual(['Forest & Flowers — Studio Editions','Forest & Flowers — Original Artworks','Earlier Collections']);
  expect(container.querySelectorAll('.available-painting')).toHaveLength(6);
  expect(container.querySelectorAll('.available-forest-painting')).toHaveLength(8);
  expect(container.querySelector('.available-forest-originals')?.textContent).toContain('availability by inquiry');
@@ -70,6 +70,32 @@ it.each([
       expect(screen.queryByText(/Available to order/)).toBeNull();
     }
     expect(fetcher.mock.calls[0]).toEqual(['/api/studio-print/status', expect.objectContaining({ signal: expect.any(AbortSignal) })]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('reviews a promotional code and shows the full discounted breakdown', async () => {
+  const fetcher = vi.fn(async (_path: string, _options: RequestInit) => Response.json({
+    reviewId: '12345678-1234-1234-1234-123456789012',
+    originalPrintCents: 4500, discountCents: 1800, printCents: 2700, promotionCode: 'FOREST40',
+    shippingCents: 1285, taxCents: 279, totalCents: 4264, expires: Date.now() + 60_000,
+  }));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    const { StudioCheckout } = await import('./studio/StudioCheckout');
+    const view = render(<StudioCheckout artwork="mother-nature" title="Mother Nature" size={studioSizes[0]}/>);
+    fireEvent.change(screen.getByLabelText('Promotional code'), { target: { value: 'forest40' } });
+    fireEvent.submit(view.container.querySelector('form')!);
+    await screen.findByRole('button', { name: 'Continue to Square' });
+    const summary = view.container.querySelector('.studio-quote')!;
+    expect([...summary.querySelectorAll('dd')].map(node => node.textContent))
+      .toEqual(['$45.00', '−$18.00', '$27.00', '$12.85', '$2.79', '$42.64']);
+    const [path, request] = fetcher.mock.calls[0];
+    expect(path).toBe('/api/studio-print/review');
+    expect(JSON.parse(String(request.body)).promotionCode).toBe('forest40');
+    fireEvent.change(screen.getByLabelText('Promotional code'), { target: { value: '' } });
+    expect(screen.queryByRole('button', { name: 'Continue to Square' })).toBeNull();
   } finally {
     vi.unstubAllGlobals();
   }

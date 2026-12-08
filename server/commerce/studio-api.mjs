@@ -1,6 +1,8 @@
+import { bundleAllocation, bundleId, bundleMargin, bundleOffer, bundleQuote, spendingLimits } from './studio-bundles.mjs';
+import { contribution, promotionCode, promotionEnd, promotionMargin } from './studio-promotion-margin.mjs';
 import { purchaseConsent } from './studio-analytics.mjs';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import { decryptRecipient, encryptRecipient, equal, fileIdentity, fulfillmentDetails, selection, StudioError, validId } from './studio-config.mjs';
+import { decryptRecipient, encryptRecipient, equal, fileIdentity, fulfillmentDetails, selection, selectionFileIdentity, StudioError, validId } from './studio-config.mjs';
 
 import { prepareArtworkAccess, artworkMasters, artworkReadable, artworkReady, createArtworkGrant, draftArtworkURL } from './studio-artwork.mjs';
 import { destinationOffer, destinationSupplierQuote, retailTaxFor, shippingQuote, supplierCents } from './studio-finance.mjs';
@@ -96,7 +98,7 @@ function checkOrder(order, record, locationId) {
   const line = order?.line_items?.[0];
   const charge = order?.service_charges?.[0];
   if (!order || order.id !== record.orderId || order.location_id !== locationId || order.reference_id !== record.attemptId ||
-      order.line_items?.length !== 1 || line.uid !== 'studio-print' || line.name !== record.lineName ||
+      order.line_items?.length !== 1 || line.uid !== (record.artwork === bundleId ? 'studio-bundle' : 'studio-print') || line.name !== record.lineName ||
       line.quantity !== String(record.quantity) || !isMoney(line.base_price_money, record.unitCents) ||
       (record.shippingCents
         ? order.service_charges?.length !== 1 || charge.uid !== 'studio-shipping' || !isMoney(charge.amount_money, record.shippingCents)
@@ -128,11 +130,15 @@ function fulfillmentSnapshot(order) {
 }
 
 const pauseKey = 'control-fulfillment';
+const bundleGate = 'control-bundle-checkout';
+const promotionKey = 'control-promotion-forest40';
 const submissionStates = new Set([
   'pending_submission', 'submitted', 'in_production', 'partially_shipped', 'shipped', 'completed', 'paused', 'on_hold',
 ]);
 const settled = record => Date.now() - Date.parse(record.approvalAttemptAt) >= 120000;
 const adminActions = new Set([
+  'promotion-disable', 'promotion-enable', 'reconcile-promotion',
+  'bundle-disable', 'bundle-enable', 'reconcile-bundle',
   'retry-draft', 'refresh', 'prepare-dashboard', 'pause', 'resume', 'view', 'list', 'preflight', 'test-invite',
 ]);
 const reviewValidMs = 10 * 60 * 1000;
@@ -317,13 +323,18 @@ export async function productionPreflight(config, { square, prodigi, quoteOrder,
   return { mode: 'off', checkout: false, ok: checks.every(check => check.ok), checks };
 }
 
+function squareLineName(selected) {
+  const kind = selected.artwork === bundleId ? 'Five Studio Prints' : 'Studio Print';
+  return `${selected.title} · ${kind} · ${selected.size.replace('x', ' × ')} in`;
+}
+
 function squareOrderFor(config, selected) {
-  const { attemptId, size, title, quantity, unitCents, taxShipping, taxBps } = selected;
-  const lineName = `${title} · Studio Print · ${size.replace('x', ' × ')} in`;
+  const { attemptId, quantity, unitCents, taxShipping, taxBps } = selected;
+  const lineName = squareLineName(selected);
   const { shippingCents } = selected;
   return {
     location_id: config.locationId, reference_id: attemptId,
-    line_items: [{ uid: 'studio-print', name: lineName, quantity: String(quantity), base_price_money: money(unitCents) }],
+    line_items: [{ uid: selected.artwork === bundleId ? 'studio-bundle' : 'studio-print', name: lineName, quantity: String(quantity), base_price_money: money(unitCents) }],
     ...(shippingCents > 0 && { service_charges: [{
       uid: 'studio-shipping', name: 'U.S. shipping', amount_money: money(shippingCents),
       calculation_phase: 'SUBTOTAL_PHASE', taxable: taxShipping,
@@ -345,6 +356,30 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     if (!await enabled()) throw new StudioError(503, 'Studio Print checkout or fulfillment is paused.');
   }
 
+  async function bundlesEnabled() {
+    if (config.mode !== 'live' || !config.destinationQuotes || !config.bundlesEnabled) return false;
+    const gate = await store.getWithMetadata(bundleGate, { type: 'json', consistency: 'strong' });
+    return !gate || gate.data?.disabled === false;
+  }
+
+  async function requireBundleAccess(order) {
+    if (order.artwork === bundleId && !await bundlesEnabled()) {
+      throw new StudioError(503, 'Complete Studio Collection checkout is unavailable.');
+    }
+  }
+
+  function requireSelectedArtwork(selected, dashboard = false) {
+    return selected.bundleFiles
+      ? Promise.all(selected.bundleFiles.map(({ artwork }) => requireArtwork(artwork, dashboard)))
+      : requireArtwork(selected.artwork, dashboard);
+  }
+
+  function addressOffer(selected) {
+    return selected.artwork === bundleId
+      ? bundleOffer(quoteOrder, census, config, selected)
+      : destinationOffer(quoteOrder, census, config, selected);
+  }
+
   function authorizeTest(input) {
     if (config.mode === 'live-test' &&
         (typeof input.invite !== 'string' || input.invite.length !== 64 || !equal(input.invite, config.testInvite))) {
@@ -361,8 +396,9 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     }
   }
 
-  async function requireArtwork(artwork) {
+  async function requireArtwork(artwork, dashboard = false) {
     if (!await artworkReady(artworkStore, artwork)) {
+      if (dashboard) throw new StudioError(503, 'The private artwork master is unavailable.', 'ARTWORK_UNAVAILABLE', 'artwork-access');
       throw new StudioError(503, 'The verified Studio Print master is unavailable.');
     }
   }
@@ -371,6 +407,19 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     const variant = await prodigi('/catalogue/variants/' + encodeURIComponent(selected.sku));
     checkVariant(variant, selected);
     return variant;
+  }
+
+  async function applyPromotion(selected, code, status = 400) {
+    if (code === undefined || (typeof code === 'string' && code.trim() === '')) return selected;
+    if (typeof code !== 'string' || !/^forest40$/i.test(code.trim()) || config.mode !== 'live' || selected.artwork === bundleId) {
+      throw new StudioError(status, 'This promotional code is not valid for this order.');
+    }
+    const control = await store.getWithMetadata(promotionKey, { type: 'json', consistency: 'strong' });
+    if (control?.data?.disabled === true || Date.now() >= promotionEnd) {
+      throw new StudioError(status, 'This promotional code is no longer available.');
+    }
+    const discountCents = Math.round(selected.unitCents * 40 / 100);
+    return { ...selected, promotionCode, discountCents, unitCents: selected.unitCents - discountCents };
   }
 
   function checkOffer(selected) {
@@ -382,10 +431,22 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     const printCents = selected.unitCents * selected.quantity;
     const taxCents = Math.round((printCents + (taxShipping ? shippingCents : 0)) * taxBps / 10000);
     const totalCents = printCents + shippingCents + taxCents;
-    if (totalCents > config.maxCustomerCents || approvedSupplierCents > config.maxCostCents) {
+    const limits = spendingLimits(selected, config);
+    if (totalCents > limits.customer || approvedSupplierCents > limits.landed) {
       throw new StudioError(409, 'The order exceeds the approved spending limit.');
     }
-    return { printCents, shippingCents, taxCents, totalCents };
+    const discountCents = selected.discountCents ?? 0;
+    return { printCents, originalPrintCents: printCents + discountCents, discountCents,
+      ...(selected.promotionCode && { promotionCode: selected.promotionCode }),
+      shippingCents, taxCents, totalCents };
+  }
+
+  function requirePromotionAllowance(selected) {
+    if (selected.promotionCode && (!config.destinationQuotes ||
+        !Number.isSafeInteger(selected.supplierQuoteCents) || selected.supplierQuoteCents <= 0 ||
+        selected.supplierQuoteCents > selected.approvedSupplierCents)) {
+      throw new StudioError(409, 'This discount is unavailable. Your selection is unchanged. Remove the code to review the regular price.', 'PROMOTION_MARGIN_INPUT');
+    }
   }
 
   async function review(input) {
@@ -393,9 +454,12 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     await requireEnabled();
     const id = randomUUID();
     let selected = selection({ ...input, attemptId: id }, config);
-    await requireArtwork(selected.artwork);
+    await requireBundleAccess(selected);
+    selected = await applyPromotion(selected, input.promotionCode);
+    await requireSelectedArtwork(selected);
     await variantFor(selected);
-    if (config.destinationQuotes) selected = await destinationOffer(quoteOrder, census, config, selected);
+    if (config.destinationQuotes) selected = await addressOffer(selected);
+    requirePromotionAllowance(selected);
     const estimate = checkOffer(selected);
     // Square may round tax on the print and shipping separately.
     const { order } = await square('/orders/calculate', { order: squareOrderFor(config, selected) });
@@ -406,13 +470,15 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       throw new Error('Unexpected Square tax calculation');
     }
     const offer = { ...estimate, taxCents: tax.amount, totalCents: order.total_money.amount };
-    if (offer.totalCents > config.maxCustomerCents) {
+    if (offer.totalCents > spendingLimits(selected, config).customer) {
       throw new StudioError(409, 'The order exceeds the approved spending limit.');
     }
-    const expires = Date.now() + reviewValidMs;
+    if (selected.promotionCode) promotionMargin({ ...selected, ...offer }, config);
+    if (selected.bundleFiles) bundleMargin({ ...selected, ...offer });
+    const expires = Math.min(Date.now() + reviewValidMs, selected.promotionCode ? promotionEnd : Infinity);
     const saved = await store.setJSON(reviewKey(id), {
       version: 2, orderId: id, artwork: selected.artwork, size: selected.size, quantity: selected.quantity,
-      attemptId: id, sku: selected.sku, fileIdentity: fileIdentity(selected.file), unitCents: selected.unitCents,
+      attemptId: id, sku: selected.sku, fileIdentity: selectionFileIdentity(selected), unitCents: selected.unitCents,
       taxBps: selected.taxBps, taxShipping: selected.taxShipping, approvedSupplierCents: selected.approvedSupplierCents,
       supplierQuoteCents: selected.supplierQuoteCents,
       ...offer, expires, recipientBox: encryptRecipient(selected.recipient, id, config.dataKey),
@@ -430,24 +496,29 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     if (!savedReview || !Number.isSafeInteger(savedReview.expires) || savedReview.expires <= Date.now()) {
       throw new StudioError(409, 'The order review has expired. Review shipping and tax again.');
     }
-    let selected = fulfillmentDetails(savedReview, config);
-    if (config.destinationQuotes) selected = await destinationOffer(quoteOrder, census, config, selected);
+    const original = fulfillmentDetails(savedReview, config);
+    await requireBundleAccess(original);
+    let selected = await applyPromotion(original, savedReview.promotionCode, 409);
+    if (config.destinationQuotes) selected = await addressOffer(selected);
+    requirePromotionAllowance(selected);
     const offer = checkOffer(selected);
-    await requireArtwork(selected.artwork);
-    const { artwork, size, quantity, unitCents, taxBps, taxShipping, recipient, attemptId, sku, file } = selected;
+    await requireSelectedArtwork(selected);
+    const { artwork, size, quantity, unitCents, taxBps, taxShipping, recipient, attemptId, sku } = selected;
     const { shippingCents } = offer;
     if (savedReview.orderId !== input.reviewId || savedReview.attemptId !== input.reviewId ||
-        unitCents !== savedReview.unitCents || taxBps !== savedReview.taxBps || taxShipping !== savedReview.taxShipping ||
+        unitCents !== savedReview.unitCents || offer.discountCents !== (savedReview.discountCents ?? 0) ||
+        offer.promotionCode !== savedReview.promotionCode ||
+        offer.originalPrintCents !== (savedReview.originalPrintCents ?? savedReview.printCents) || taxBps !== savedReview.taxBps || taxShipping !== savedReview.taxShipping ||
         selected.approvedSupplierCents !== savedReview.approvedSupplierCents ||
         selected.supplierQuoteCents !== savedReview.supplierQuoteCents ||
         savedReview.printCents !== offer.printCents || savedReview.shippingCents !== offer.shippingCents ||
         !Number.isSafeInteger(savedReview.taxCents) || savedReview.taxCents < 0 ||
         Math.abs(savedReview.taxCents - offer.taxCents) > (taxShipping && shippingCents > 0 ? 1 : 0) ||
         savedReview.totalCents !== offer.printCents + offer.shippingCents + savedReview.taxCents ||
-        savedReview.totalCents > config.maxCustomerCents) {
+        savedReview.totalCents > spendingLimits(selected, config).customer) {
       throw new StudioError(409, 'Pricing, shipping, or tax rules changed. Review the order again.');
     }
-    const lineName = `${selected.title} · Studio Print · ${size.replace('x', ' × ')} in`;
+    const lineName = squareLineName(selected);
     await requireEnabled();
     if (savedReview.expires <= Date.now()) throw new StudioError(409, 'The order review has expired.');
     await variantFor(selected);
@@ -461,6 +532,17 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     await requireEnabled();
     if (savedReview.expires <= Date.now()) throw new StudioError(409, 'The order review has expired.');
     await claimTest(attemptId);
+    // Recheck the server-side campaign immediately before issuing the payment link.
+    let margin;
+    if (savedReview.promotionCode) {
+      await applyPromotion(original, savedReview.promotionCode, 409);
+      margin = promotionMargin({ ...selected, ...offer, totalCents: savedReview.totalCents }, config);
+    }
+    let savedBundleMargin;
+    if (selected.bundleFiles) {
+      await requireBundleAccess(selected);
+      savedBundleMargin = bundleMargin({ ...selected, ...offer, totalCents: savedReview.totalCents });
+    }
     const { payment_link: link } = await square('/online-checkout/payment-links', {
       idempotency_key: attemptId,
       order: squareOrderFor(config, selected),
@@ -479,7 +561,12 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       taxCents: tax.amount, totalCents: savedReview.totalCents, approvedSupplierCents: selected.approvedSupplierCents,
       supplierQuoteCents: selected.supplierQuoteCents,
       lineName, version: 2, recipientBox: encryptRecipient(recipient, link.order_id, config.dataKey),
-      sku, fileIdentity: fileIdentity(file),
+      sku, fileIdentity: selectionFileIdentity(selected),
+      ...(savedBundleMargin && { bundleMargin: savedBundleMargin, bundleItemCosts: selected.bundleItemCosts }),
+      ...(offer.promotionCode && {
+        promotionCode: offer.promotionCode, discountCents: offer.discountCents,
+        originalPrintCents: offer.originalPrintCents, promotionMargin: margin,
+      }),
       ...(config.purchaseAnalytics && input.analytics && { analytics: purchaseConsent(input.analytics) }), state: 'awaiting_payment', createdAt: now(),
     };
     checkOrder(order, record, config.locationId);
@@ -489,7 +576,8 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       const previous = fulfillmentDetails(data, config);
       if (data.attemptId !== attemptId || hash(previous.recipient) !== hash(recipient) ||
           data.artwork !== artwork || data.size !== size || data.quantity !== quantity ||
-          data.totalCents !== record.totalCents || data.paymentId || data.state !== 'awaiting_payment') {
+          data.totalCents !== record.totalCents || data.promotionCode !== record.promotionCode ||
+          data.discountCents !== record.discountCents || data.paymentId || data.state !== 'awaiting_payment') {
         throw new StudioError(409, 'This checkout attempt is no longer available.');
       }
     }
@@ -535,11 +623,12 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       onVerifiedPurchase(record);
     }
     if (record.prodigiId) return { state: record.state };
-    if (record.totalCents > config.maxCustomerCents || record.approvedSupplierCents > config.maxCostCents) {
+    const limits = spendingLimits(record, config);
+    if (record.totalCents > limits.customer || record.approvedSupplierCents > limits.landed) {
       throw new StudioError(409, 'The order exceeds the current spending limits.');
     }
     const details = fulfillmentDetails(record, config);
-    await requireArtwork(details.artwork);
+    await requireSelectedArtwork(details);
     if (!analyticsEligible) await verifyOrder();
     await requireEnabled();
 
@@ -559,17 +648,19 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     if (!record.artworkGrant) {
       throw new StudioError(409, 'The earlier draft attempt requires reconciliation.');
     }
-    const artworkURL = draftArtworkURL(config, details.file, record.orderId);
-    if (!await createArtworkGrant(store, artworkURL)) {
+    const files = details.bundleFiles ?? [{ file: details.file }];
+    const urls = files.map(({ file }) => draftArtworkURL(config, file, record.orderId));
+    const grants = await Promise.all(urls.map(url => createArtworkGrant(store, url)));
+    if (grants.some(granted => !granted)) {
       throw new StudioError(409, 'The earlier draft artwork access requires reconciliation.');
     }
     const result = await prodigi('/orders', {
       submit: false, merchantReference: record.orderId, shippingMethod: 'standard',
       recipient: details.recipient,
-      items: [{
+      items: urls.map(url => ({
         sku: record.sku, quantity: record.quantity, sizing: 'fitPrintArea',
-        assets: [{ printArea: 'default', url: artworkURL }],
-      }],
+        assets: [{ printArea: 'default', url }],
+      })),
     }, { 'Idempotency-Key': hash(['studio-print-launch-v1', record.orderId]) });
     if (!validId(result?.id) || result.status !== 'draft') throw new Error('Prodigi did not return a draft');
     const saved = await store.setJSON(orderKey(record.orderId), {
@@ -598,6 +689,21 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
 
   async function admin(input) {
     if (!adminActions.has(input.action)) throw new StudioError(400, 'Unknown admin action.');
+    if (input.action === 'bundle-disable' || input.action === 'bundle-enable') {
+      if (input.action === 'bundle-enable' && (!config.bundlesEnabled || input.confirm !== 'resume-bundle-checkout')) {
+        throw new StudioError(409, 'Bundle checkout activation has not been approved.');
+      }
+      const saved = await store.setJSON(bundleGate, { disabled: input.action === 'bundle-disable', updatedAt: now() });
+      if (!saved.modified) throw new StudioError(503, 'The bundle checkout setting could not be saved.');
+      return { bundles: await bundlesEnabled() };
+    }
+    if (input.action === 'promotion-disable' || input.action === 'promotion-enable') {
+      if (config.mode !== 'live') throw new StudioError(409, 'Promotions require live checkout.');
+      const disabled = input.action === 'promotion-disable';
+      const saved = await store.setJSON(promotionKey, { disabled, updatedAt: now() });
+      if (!saved.modified) throw new StudioError(503, 'The promotional code setting could not be saved.');
+      return { promotionCode, enabled: !disabled && Date.now() < promotionEnd };
+    }
     if (input.action === 'pause' || input.action === 'resume') {
       const paused = input.action === 'pause';
       if (!paused && input.confirm !== 'resume-studio-print') throw new StudioError(409, 'Explicit resume confirmation is required.');
@@ -616,6 +722,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
         return record && {
           orderId: record.orderId, paymentLinkId: record.paymentLinkId, artwork: record.artwork, size: record.size,
           state: record.state, approval: record.approval ?? null, createdAt: record.createdAt,
+          ...(record.promotionCode && { promotionCode: record.promotionCode, discountCents: record.discountCents }),
         };
       }));
       return { orders: entries.filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };
@@ -646,6 +753,8 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
         paymentStatus: payment?.status ?? 'awaiting_payment', refundedCents: payment?.refunded_money?.amount ?? 0,
         approval: record.approval ?? null, fulfillment: supplier ? fulfillmentSnapshot(supplier) : null,
         amounts: { totalCents: record.totalCents, shippingCents: record.shippingCents, taxCents: record.taxCents },
+        ...(record.promotionCode && { promotionMargin: record.promotionMargin ?? null,
+          promotionReconciliation: record.promotionReconciliation ?? null }),
         email: decryptRecipient(record, config).email,
       };
     }
@@ -659,6 +768,42 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       throw approvalConflict('DRAFT_IDENTITY', 'Prodigi draft identity differs from the verified order.', 'order-lookup');
     }
     const snapshot = fulfillmentSnapshot(order);
+    if (input.action === 'reconcile-promotion') {
+      if (record.promotionCode !== promotionCode || input.confirm !== 'reconcile-settled-promotion' ||
+          !['shipped', 'completed'].includes(snapshot.state)) {
+        throw approvalConflict('PROMOTION_RECONCILIATION_UNAVAILABLE', 'Reconciliation requires a shipped promotional order and confirmed settlement costs.');
+      }
+      if (!validId(record.paymentId) || !await verifiedPayment(record.paymentId, record)) {
+        throw approvalConflict('PAYMENT_INELIGIBLE', 'Reconcile refunds or disputes separately before recording a donation.');
+      }
+      const { order: squareOrder } = await square('/orders/' + record.orderId);
+      checkOrder(squareOrder, record, config.locationId);
+      const result = contribution({ artwork: record.artwork,
+        revenueCents: record.totalCents - record.taxCents,
+        feeCents: input.settledSquareFeeCents, landedCents: input.finalSupplierInvoiceCents });
+      if (!result) throw new StudioError(400, 'Enter the settled Square fee and final tax-inclusive supplier invoice in USD cents.');
+      const promotionReconciliation = { ...result, recordedAt: now() };
+      const saved = await store.setJSON(orderKey(record.orderId), {
+        ...record, promotionReconciliation, updatedAt: now(),
+      }, { onlyIfMatch: etag });
+      if (!saved.modified) throw approvalConflict('RECONCILIATION_CONFLICT', 'Order changed; review the settlement details again.');
+      return { orderId: record.orderId, promotionReconciliation };
+    }
+    if (input.action === 'reconcile-bundle') {
+      if (record.artwork !== bundleId || input.confirm !== 'reconcile-settled-bundle' ||
+          !['shipped', 'completed'].includes(snapshot.state) ||
+          !validId(record.paymentId) || !await verifiedPayment(record.paymentId, record)) {
+        throw approvalConflict('BUNDLE_RECONCILIATION_UNAVAILABLE', 'Reconciliation requires a shipped, paid bundle and confirmed settlements.');
+      }
+      const { order: squareOrder } = await square('/orders/' + record.orderId);
+      checkOrder(squareOrder, record, config.locationId);
+      const result = bundleAllocation({ merchandise: record.unitCents, freight: record.shippingCents,
+        fees: input.settledSquareFeeCents, landed: input.finalSupplierInvoiceCents, itemCosts: input.actualArtworkCosts });
+      const bundleReconciliation = { ...result, recordedAt: now() };
+      const saved = await store.setJSON(orderKey(record.orderId), { ...record, bundleReconciliation }, { onlyIfMatch: etag });
+      if (!saved.modified) throw approvalConflict('RECONCILIATION_CONFLICT', 'Order changed; review settlement again.');
+      return { orderId: record.orderId, bundleReconciliation };
+    }
     if (input.action === 'refresh') {
       const submitted = submissionStates.has(snapshot.state);
       if (record.approval === 'pending' && (!submitted || !settled(record))) {
@@ -683,20 +828,94 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     }
 
     const details = fulfillmentDetails(record, config);
-    const artworkURL = matchDraft(order, record, details);
-    const supplierTotalCents = checkBudget(order, config);
-    if (supplierTotalCents > record.approvedSupplierCents || record.totalCents > config.maxCustomerCents) {
+    const bundleFiles = details.bundleFiles;
+    let artworkURL;
+    let bundleURLs;
+    const limits = spendingLimits(record, config);
+    if (bundleFiles) {
+      const items = order.items;
+      if (!Array.isArray(items) || items.length !== bundleFiles.length ||
+          new Set(items.map(item => item?.id)).size !== items.length ||
+          !record.bundleMargin || record.unitCents !== details.unitCents || record.quantity !== 1) {
+        throw approvalConflict('BUNDLE_CONTENTS', 'The paid bundle and supplier draft cannot be reconciled.');
+      }
+      bundleURLs = bundleFiles.map(({ file }) => {
+        const stable = draftArtworkURL(config, file, record.orderId);
+        const item = items.find(entry => entry?.assets?.[0]?.url === stable);
+        return matchDraft({ ...order, items: item ? [item] : [] },
+          { ...record, fileIdentity: fileIdentity(file) }, details);
+      });
+    } else {
+      artworkURL = matchDraft(order, record, details);
+    }
+    const supplierTotalCents = checkBudget(order, { maxCostCents: limits.landed });
+    if (supplierTotalCents > record.approvedSupplierCents || record.totalCents > limits.customer) {
       throw approvalConflict('SUPPLIER_ORDER_LIMIT', 'The order exceeds an approved spending limit.');
     }
-    if (!await artworkReady(artworkStore, details.artwork)) {
-      throw new StudioError(503, 'The private artwork master is unavailable.', 'ARTWORK_UNAVAILABLE', 'artwork-access');
-    }
-    if (!validId(record.paymentId) || !await verifiedPayment(record.paymentId, record)) {
+    await requireSelectedArtwork(details, true);
+    const payment = validId(record.paymentId) && await verifiedPayment(record.paymentId, record);
+    if (!payment) {
       throw approvalConflict('PAYMENT_INELIGIBLE', 'Square payment is no longer eligible.', 'payment-validation');
     }
     const { order: squareOrder } = await square('/orders/' + record.orderId);
     checkOrder(squareOrder, record, config.locationId);
     await requireEnabled();
+    let revalidatedMargin;
+    if (record.promotionCode) {
+      const parts = ['items', 'shipping', 'tax'].map(part => supplierCents(order.totals?.[part]));
+      if (parts.some(amount => amount === null) || parts[0] === 0 ||
+          parts.reduce((sum, amount) => sum + amount, 0) !== supplierTotalCents ||
+          !record.promotionMargin || !Number.isSafeInteger(record.promotionMargin.feeCents)) {
+        throw approvalConflict('PROMOTION_COST_UNVERIFIED', 'Hold fulfillment until the promotional margin and supplier cost breakdown can be verified.');
+      }
+      let current;
+      try {
+        current = await destinationSupplierQuote(quoteOrder, config, details);
+      } catch {
+        throw approvalConflict('PROMOTION_QUOTE_HOLD', 'Hold fulfillment: a current supplier quote could not be verified within the approved terms.');
+      }
+      if (Math.max(supplierTotalCents, current.supplierQuoteCents) >
+          Math.min(record.approvedSupplierCents, current.approvedSupplierCents)) {
+        throw approvalConflict('PROMOTION_SUPPLIER_LIMIT', 'Hold fulfillment: supplier costs exceed the approved landed allowance.');
+      }
+      const processingFees = payment.processing_fee ?? [];
+      if (!Array.isArray(processingFees) || processingFees.some(fee => !usdAmount(fee?.amount_money))) {
+        throw approvalConflict('PROMOTION_FEE_UNVERIFIED', 'Hold fulfillment until the Square processing fee can be verified.');
+      }
+      const actualFeeCents = processingFees.reduce((sum, fee) => sum + fee.amount_money.amount, 0);
+      try {
+        revalidatedMargin = promotionMargin({ ...record, printCents: record.unitCents * record.quantity,
+          approvedSupplierCents: Math.max(record.approvedSupplierCents, current.approvedSupplierCents) }, config, { actualFeeCents, payment });
+      } catch {
+        throw approvalConflict('PROMOTION_MARGIN_HOLD', 'Hold fulfillment: projected promotional contribution is below the approved minimum or cannot be verified.');
+      }
+    }
+    if (bundleFiles) {
+      const totals = ['items', 'shipping', 'tax'].map(part => supplierCents(order.totals?.[part]));
+      if (totals.some(value => value === null) ||
+          totals.reduce((sum, part) => sum + part, 0) !== supplierTotalCents) {
+        throw approvalConflict('BUNDLE_COST_UNVERIFIED', 'Hold fulfillment until the bundle cost breakdown can be verified.');
+      }
+      const current = await bundleQuote(quoteOrder, config, details);
+      if (totals[0] !== Object.values(current.bundleItemCosts).reduce((sum, value) => sum + value, 0) ||
+          totals[1] !== current.shippingCents || current.supplierQuoteCents > record.approvedSupplierCents) {
+        throw approvalConflict('BUNDLE_COST_UNVERIFIED', 'Hold fulfillment until the draft agrees with current supplier terms.');
+      }
+      const fees = payment.processing_fee ?? [];
+      if (!Array.isArray(fees) || !fees.length || fees.some(fee => !usdAmount(fee?.amount_money))) {
+        throw approvalConflict('BUNDLE_FEE_UNVERIFIED', 'Hold fulfillment until processing fees can be verified.');
+      }
+      const margin = bundleMargin(record, fees.reduce((sum, fee) => sum + fee.amount_money.amount, 0), current.bundleItemCosts);
+      if (input.confirmFunds !== 'verified-available-funds' || !Number.isSafeInteger(input.availableFundsCents) ||
+          input.availableFundsCents < record.approvedSupplierCents) {
+        throw approvalConflict('BUNDLE_FUNDS_UNVERIFIED', 'Verify cleared supplier payment funds before manual fulfillment.');
+      }
+      if (!record.artworkGrant) throw approvalConflict('ARTWORK_ACCESS', 'Bundle artwork authorization is missing.');
+      const validity = await Promise.all(bundleURLs.map(url => prepareArtworkAccess(config, store, url, url)));
+      if (validity.some(value => !value)) throw approvalConflict('ARTWORK_ACCESS', 'Bundle artwork access could not be verified.');
+      return { orderId: record.orderId, prodigiId: record.prodigiId, state: 'draft', fulfillmentMode: 'dashboard',
+        supplierTotalCents, artworkValidUntil: Math.min(...validity), bundleMargin: margin };
+    }
     const stableURL = record.artworkGrant ? draftArtworkURL(config, details.file, record.orderId) : null;
     // One existing preview draft predates renewable links. Reauthorize only its
     // exact, authentic legacy URL and keep the grant within its original-age limit.
@@ -710,8 +929,9 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       throw approvalConflict('ARTWORK_ACCESS', 'The draft artwork link cannot provide sufficient authorized access.', 'artwork-access');
     }
     return { orderId: record.orderId, prodigiId: record.prodigiId, state: 'draft',
-      fulfillmentMode: 'dashboard', supplierTotalCents, artworkValidUntil };
+      fulfillmentMode: 'dashboard', supplierTotalCents, artworkValidUntil,
+      ...(revalidatedMargin && { promotionMargin: revalidatedMargin }) };
   }
 
-  return { review, checkout, webhook, admin, enabled };
+  return { review, checkout, webhook, admin, enabled, bundlesEnabled };
 }

@@ -54,3 +54,18 @@
 .studio-bundle-gallery { margin:0 0 32px; }
 .studio-bundle-gallery img { display:block;width:100%;height:auto; }
 @media(max-width:700px) { .studio-bundle-options { grid-template-columns:1fr;gap:30px; } }
+
+.studio-bundle-artworks {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0;
+  display: grid;
+  gap: clamp(.5rem, 2vw, 1.25rem);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.studio-bundle-artworks img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: contain; }
+.studio-bundle-artworks span { display: block; margin-top: .5rem; font-size: .9rem; }
+.studio-bundle .studio-checkout { max-width: 36rem; margin-top: 1rem; }
+@media (max-width: 560px) {
+  .studio-bundle-artworks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
