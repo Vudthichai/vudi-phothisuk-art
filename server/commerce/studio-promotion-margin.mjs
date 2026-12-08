@@ -17,11 +17,25 @@ export function contribution({ artwork, revenueCents, feeCents, landedCents }) {
     donationCents, remainingCents: beforeDonationCents - donationCents };
 }
 
-export function promotionMargin(order, config, actualFeeCents = 0) {
+function minimumContribution(order, payment) {
+  const eligiblePrint = order.artwork === '75-leaves' && order.size === '9x12';
+  if (!payment) return eligiblePrint && Date.now() < promotionEnd ? 100 : 500;
+  const savedMinimum = order.promotionMargin?.minimumCents;
+  if (savedMinimum === 500) return savedMinimum;
+  if (savedMinimum !== 100 || !eligiblePrint) return null;
+
+  // A payment's creation or last update is not proof of when Square captured it.
+  const capturedAt = Date.parse(payment.card_details?.card_payment_timeline?.captured_at);
+  return payment.status === 'COMPLETED' && Number.isFinite(capturedAt) && capturedAt < promotionEnd
+    ? savedMinimum : 500;
+}
+
+export function promotionMargin(order, config, { actualFeeCents = 0, payment } = {}) {
   const { basisPoints, fixedCents } = config.promotionFeeReserve ?? {};
   const feeAvailable = Number.isInteger(basisPoints) && basisPoints > 0 && basisPoints <= 10000 && cents(fixedCents);
   const { printCents, shippingCents, totalCents, approvedSupplierCents } = order;
-  if (!feeAvailable || !config.destinationQuotes || order.promotionCode !== promotionCode ||
+  const minimumCents = minimumContribution(order, payment);
+  if (minimumCents === null || !feeAvailable || !config.destinationQuotes || order.promotionCode !== promotionCode ||
       ![printCents, shippingCents, totalCents, actualFeeCents, approvedSupplierCents].every(cents) ||
       totalCents < printCents + shippingCents || approvedSupplierCents <= 0) {
     throw new StudioError(409, 'This discount is unavailable. Your selection is unchanged. Remove the code to review the regular price.', 'PROMOTION_MARGIN_INPUT');
@@ -29,7 +43,6 @@ export function promotionMargin(order, config, actualFeeCents = 0) {
 
   const reserveCents = Math.floor((totalCents * basisPoints + 9999) / 10000) + fixedCents;
   const feeCents = Math.max(reserveCents, actualFeeCents, order.promotionMargin?.feeCents ?? 0);
-  const minimumCents = order.artwork === '75-leaves' && order.size === '9x12' && Date.now() < promotionEnd ? 100 : 500;
   const result = contribution({ artwork: order.artwork, revenueCents: printCents + shippingCents,
     feeCents, landedCents: approvedSupplierCents });
   if (!result || result.remainingCents < minimumCents) {

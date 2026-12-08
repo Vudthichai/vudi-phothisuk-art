@@ -1222,13 +1222,19 @@ test('missing or stressed fee reserve blocks the discount without creating a reg
   }
 });
 
-test('promotion dashboard preparation holds cost overruns, expired exceptions and unverified historical margins', async t => {
+test('promotion dashboard preparation rechecks supplier costs, actual fees and the saved floor based on capture time', async t => {
   let clock = forestCampaignEnd - 60_000;
   t.mock.method(Date, 'now', () => clock);
   const f = fixture({}, 'production', forestCampaignPolicy);
   const { orderId } = await (await f.purchase(customer({ artwork: '75-leaves', promotionCode: 'FOREST40' }))).json();
-  const paymentId = f.pay(orderId);
+  const paymentDetails = captured => ({
+    card_details: { card_payment_timeline: { captured_at: new Date(captured).toISOString() } },
+    created_at: new Date(forestCampaignEnd - 90_000).toISOString(),
+    updated_at: new Date(forestCampaignEnd + 60_000).toISOString(),
+  });
+  const paymentId = f.pay(orderId, paymentDetails(clock));
   assert.equal((await f.notify(paymentId, undefined, 'COMPLETED', new Date(clock).toISOString())).status, 200);
+  clock = forestCampaignEnd + 60_000;
   const supplier = [...f.drafts.values()][0];
   const record = f.records.get('order-' + orderId).data;
   const usd = amount => ({ currency: 'USD', amount });
@@ -1245,12 +1251,23 @@ test('promotion dashboard preparation holds cost overruns, expired exceptions an
   delete record.promotionMargin;
   assert.equal((await (await prepare()).json()).code, 'PROMOTION_COST_UNVERIFIED');
   record.promotionMargin = originalMargin;
-  assert.equal((await prepare()).status, 200);
-  f.pay(orderId, { processing_fee: [{ amount_money: { currency: 'USD', amount: 650 } }] });
+  const timely = await prepare();
+  assert.equal(timely.status, 200);
+  assert.equal((await timely.json()).promotionMargin.minimumCents, 100);
+
+  f.pay(orderId, { ...paymentDetails(forestCampaignEnd - 1), processing_fee: [{ amount_money: { currency: 'USD', amount: 350 } }] });
+  const higherFee = await prepare();
+  assert.equal(higherFee.status, 200);
+  assert.equal((await higherFee.json()).promotionMargin.feeCents, 350);
+
+  f.pay(orderId, { ...paymentDetails(forestCampaignEnd - 1), processing_fee: [{ amount_money: { currency: 'USD', amount: 650 } }] });
   assert.equal((await (await prepare()).json()).code, 'PROMOTION_MARGIN_HOLD');
-  f.pay(orderId);
-  clock = forestCampaignEnd;
-  assert.equal((await (await prepare()).json()).code, 'PROMOTION_MARGIN_HOLD');
+
+  for (const capture of [undefined, forestCampaignEnd, forestCampaignEnd + 1000]) {
+    f.pay(orderId, capture === undefined ? { created_at: paymentDetails(clock).created_at } : paymentDetails(capture));
+    assert.equal((await (await prepare()).json()).code, 'PROMOTION_MARGIN_HOLD');
+  }
+  f.pay(orderId, paymentDetails(forestCampaignEnd - 1));
   assert.equal(f.submits(), 0);
 
   const reconcile = () => f.admin({ action: 'reconcile-promotion', confirm: 'reconcile-settled-promotion', orderId,
@@ -1279,4 +1296,31 @@ test('a new fee allowance is enforced before checkout even after a successful re
   assert.equal(result.status, 409);
   assert.equal((await result.json()).code, 'PROMOTION_MARGIN_FLOOR');
   assert.equal(f.orders.size, 0);
+});
+
+test('a Square link issued before FOREST40 expires cannot carry the $1 floor on a late capture', async t => {
+  let clock = forestCampaignEnd - 60_000;
+  t.mock.method(Date, 'now', () => clock);
+  const f = fixture({}, 'production', forestCampaignPolicy);
+  const input = customer({ artwork: '75-leaves', promotionCode: 'FOREST40' });
+  const link = await f.purchase(input);
+  assert.equal(link.status, 200);
+  const { orderId } = await link.json();
+  assert.equal(f.records.get('order-' + orderId).data.promotionMargin.minimumCents, 100);
+
+  clock = forestCampaignEnd + 1000;
+  const paymentId = f.pay(orderId, {
+    created_at: new Date(forestCampaignEnd - 1000).toISOString(),
+    card_details: { card_payment_timeline: { captured_at: new Date(clock).toISOString() } },
+  });
+  assert.equal((await f.notify(paymentId, undefined, 'COMPLETED', new Date(clock).toISOString())).status, 200);
+  const supplier = [...f.drafts.values()][0];
+  const usd = amount => ({ currency: 'USD', amount });
+  supplier.totals = { items: usd('13.00'), shipping: usd('12.85'), tax: usd('1.81'), total: usd('27.66') };
+  const outcome = await f.admin({ action: 'prepare-dashboard', confirm: 'prepare-dashboard-fulfillment', orderId });
+  assert.equal(outcome.status, 409);
+  assert.equal((await outcome.json()).code, 'PROMOTION_MARGIN_HOLD');
+  assert.equal((await f.post('review', input)).status, 400);
+  assert.equal(f.orders.size, 1);
+  assert.equal(f.submits(), 0);
 });

@@ -799,7 +799,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       const actualFeeCents = processingFees.reduce((sum, fee) => sum + fee.amount_money.amount, 0);
       try {
         revalidatedMargin = promotionMargin({ ...record, printCents: record.unitCents * record.quantity,
-          approvedSupplierCents: Math.max(record.approvedSupplierCents, current.approvedSupplierCents) }, config, actualFeeCents);
+          approvedSupplierCents: Math.max(record.approvedSupplierCents, current.approvedSupplierCents) }, config, { actualFeeCents, payment });
       } catch {
         throw approvalConflict('PROMOTION_MARGIN_HOLD', 'Hold fulfillment: projected promotional contribution is below the approved minimum or cannot be verified.');
       }

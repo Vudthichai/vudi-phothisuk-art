@@ -243,10 +243,13 @@ fulfilled at the amount already quoted.
 
 FOREST40 requires at least $5 projected contribution after the Square fee
 reserve, approved landed supplier allowance, and donation. Only the
-75 Leaves 9 × 12 campaign combination uses a $1 floor. That exception ends
-with FOREST40. An already-paid exception order that fails preparation after
-the cutoff requires manual reconciliation. Existing non-promotional orders
-continue through their normal safeguards.
+75 Leaves 9 × 12 campaign combination uses a $1 floor. New links stop at the
+campaign cutoff. An order keeps its saved $1 floor after the cutoff only when
+Square verifies the payment as completed and its card payment timeline shows
+capture before the cutoff. A late capture or missing capture timestamp uses
+the $5 floor and may require manual review. Square's payment creation and
+update timestamps do not establish capture time. Existing non-promotional
+orders continue through their normal safeguards.
 
 The Square fee reserve is 4.8% of the full card charge plus $0.30, rounded up.
 It is a planning allowance, not a confirmed account ceiling. Supplier reserves
