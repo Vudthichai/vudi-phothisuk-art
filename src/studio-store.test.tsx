@@ -74,3 +74,29 @@ it.each([
     vi.unstubAllGlobals();
   }
 });
+
+it('reviews a promotional code and shows the full discounted breakdown', async () => {
+  const fetcher = vi.fn(async (_path: string, _options: RequestInit) => Response.json({
+    reviewId: '12345678-1234-1234-1234-123456789012',
+    originalPrintCents: 4500, discountCents: 1800, printCents: 2700, promotionCode: 'FOREST40',
+    shippingCents: 1285, taxCents: 279, totalCents: 4264, expires: Date.now() + 60_000,
+  }));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    const { StudioCheckout } = await import('./studio/StudioCheckout');
+    const view = render(<StudioCheckout artwork="mother-nature" title="Mother Nature" size={studioSizes[0]}/>);
+    fireEvent.change(screen.getByLabelText('Promotional code'), { target: { value: 'forest40' } });
+    fireEvent.submit(view.container.querySelector('form')!);
+    await screen.findByRole('button', { name: 'Continue to Square' });
+    const summary = view.container.querySelector('.studio-quote')!;
+    expect([...summary.querySelectorAll('dd')].map(node => node.textContent))
+      .toEqual(['$45.00', '−$18.00', '$27.00', '$12.85', '$2.79', '$42.64']);
+    const [path, request] = fetcher.mock.calls[0];
+    expect(path).toBe('/api/studio-print/review');
+    expect(JSON.parse(String(request.body)).promotionCode).toBe('forest40');
+    fireEvent.change(screen.getByLabelText('Promotional code'), { target: { value: '' } });
+    expect(screen.queryByRole('button', { name: 'Continue to Square' })).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

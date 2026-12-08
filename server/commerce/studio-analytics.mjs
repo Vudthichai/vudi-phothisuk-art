@@ -32,8 +32,10 @@ export function purchasePayload(order) {
       engagement_time_msec: 1,
       currency: 'USD', value: order.unitCents * order.quantity / 100,
       shipping: order.shippingCents / 100, tax: order.taxCents / 100,
+      ...(order.promotionCode && { coupon: order.promotionCode }),
       items: [{ item_id: order.artwork, item_name: title, item_variant: order.size,
-        quantity: order.quantity, price: order.unitCents / 100 }],
+        quantity: order.quantity, price: order.unitCents / 100,
+        ...(order.promotionCode && { coupon: order.promotionCode, discount: order.discountCents / 100 }) }],
     } }],
   };
 }

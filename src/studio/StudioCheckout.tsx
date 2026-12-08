@@ -8,6 +8,9 @@ const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' 
 type CheckoutReview = {
   reviewId: string;
   printCents: number;
+  originalPrintCents: number;
+  discountCents: number;
+  promotionCode?: string;
   shippingCents: number;
   taxCents: number;
   totalCents: number;
@@ -16,8 +19,10 @@ type CheckoutReview = {
 
 function isReview(value: CheckoutReview) {
   return /^[a-f0-9-]{36}$/.test(value.reviewId) &&
-    [value.printCents, value.shippingCents, value.taxCents, value.totalCents, value.expires]
+    [value.printCents, value.originalPrintCents, value.discountCents, value.shippingCents, value.taxCents, value.totalCents, value.expires]
       .every(amount => Number.isSafeInteger(amount) && amount >= 0) &&
+    value.originalPrintCents === value.printCents + value.discountCents &&
+    (value.discountCents > 0 ? typeof value.promotionCode === 'string' : value.promotionCode === undefined) &&
     value.totalCents === value.printCents + value.shippingCents + value.taxCents;
 }
 
@@ -113,13 +118,18 @@ export function StudioCheckout({ artwork, title, size, invite }: { artwork: stri
       <label>City <input name="city" autoComplete="address-level2" maxLength={80} required/></label>
       <label>State abbreviation <input name="state" autoComplete="address-level1" pattern="[A-Za-z]{2}" maxLength={2} required/></label>
       <label>ZIP code <input name="zip" autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" maxLength={10} required/></label>
+      {!invite && <label>Promotional code <input name="promotionCode" autoComplete="off" maxLength={32} spellCheck={false}/></label>}
       {currentQuote && <dl className="studio-quote" aria-live="polite">
-        <div><dt>Print subtotal</dt><dd>{usd.format(currentQuote.printCents / 100)}</dd></div>
+        {currentQuote.promotionCode && <>
+          <div><dt>Original print price</dt><dd>{usd.format(currentQuote.originalPrintCents / 100)}</dd></div>
+          <div><dt>Discount ({currentQuote.promotionCode})</dt><dd>−{usd.format(currentQuote.discountCents / 100)}</dd></div>
+        </>}
+        <div><dt>{currentQuote.promotionCode ? 'Discounted print price' : 'Print subtotal'}</dt><dd>{usd.format(currentQuote.printCents / 100)}</dd></div>
         <div><dt>Standard shipping</dt><dd>{usd.format(currentQuote.shippingCents / 100)}</dd></div>
         <div><dt>Sales tax</dt><dd>{usd.format(currentQuote.taxCents / 100)}</dd></div>
         <div><dt>Total (USD)</dt><dd>{usd.format(currentQuote.totalCents / 100)}</dd></div>
       </dl>}
-      {currentQuote && <p>Review and continue within 10 minutes.</p>}
+      {currentQuote && <p>Continue before this quote expires.</p>}
       <button type="submit">
         {pending ? 'Working…' : currentQuote ? 'Continue to Square' : 'Review shipping and total'}
       </button>

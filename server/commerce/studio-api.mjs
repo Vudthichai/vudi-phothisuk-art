@@ -128,11 +128,16 @@ function fulfillmentSnapshot(order) {
 }
 
 const pauseKey = 'control-fulfillment';
+const promotionKey = 'control-promotion-forest40';
+const promotionCode = 'FOREST40';
+// Midnight Eastern on January 1 is the exclusive end of December 31.
+const promotionEnd = Date.parse('2027-01-01T00:00:00-05:00');
 const submissionStates = new Set([
   'pending_submission', 'submitted', 'in_production', 'partially_shipped', 'shipped', 'completed', 'paused', 'on_hold',
 ]);
 const settled = record => Date.now() - Date.parse(record.approvalAttemptAt) >= 120000;
 const adminActions = new Set([
+  'promotion-disable', 'promotion-enable',
   'retry-draft', 'refresh', 'prepare-dashboard', 'pause', 'resume', 'view', 'list', 'preflight', 'test-invite',
 ]);
 const reviewValidMs = 10 * 60 * 1000;
@@ -373,6 +378,19 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     return variant;
   }
 
+  async function applyPromotion(selected, code, status = 400) {
+    if (code === undefined || (typeof code === 'string' && code.trim() === '')) return selected;
+    if (typeof code !== 'string' || !/^forest40$/i.test(code.trim()) || config.mode !== 'live') {
+      throw new StudioError(status, 'This promotional code is not valid for this order.');
+    }
+    const control = await store.getWithMetadata(promotionKey, { type: 'json', consistency: 'strong' });
+    if (control?.data?.disabled === true || Date.now() >= promotionEnd) {
+      throw new StudioError(status, 'This promotional code is no longer available.');
+    }
+    const discountCents = Math.round(selected.unitCents * 40 / 100);
+    return { ...selected, promotionCode, discountCents, unitCents: selected.unitCents - discountCents };
+  }
+
   function checkOffer(selected) {
     if (config.mode === 'live-test' &&
         (selected.artwork !== 'mother-nature' || selected.size !== '9x12' || selected.unitCents !== 4500)) {
@@ -385,7 +403,10 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     if (totalCents > config.maxCustomerCents || approvedSupplierCents > config.maxCostCents) {
       throw new StudioError(409, 'The order exceeds the approved spending limit.');
     }
-    return { printCents, shippingCents, taxCents, totalCents };
+    const discountCents = selected.discountCents ?? 0;
+    return { printCents, originalPrintCents: printCents + discountCents, discountCents,
+      ...(selected.promotionCode && { promotionCode: selected.promotionCode }),
+      shippingCents, taxCents, totalCents };
   }
 
   async function review(input) {
@@ -393,6 +414,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     await requireEnabled();
     const id = randomUUID();
     let selected = selection({ ...input, attemptId: id }, config);
+    selected = await applyPromotion(selected, input.promotionCode);
     await requireArtwork(selected.artwork);
     await variantFor(selected);
     if (config.destinationQuotes) selected = await destinationOffer(quoteOrder, census, config, selected);
@@ -409,7 +431,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     if (offer.totalCents > config.maxCustomerCents) {
       throw new StudioError(409, 'The order exceeds the approved spending limit.');
     }
-    const expires = Date.now() + reviewValidMs;
+    const expires = Math.min(Date.now() + reviewValidMs, selected.promotionCode ? promotionEnd : Infinity);
     const saved = await store.setJSON(reviewKey(id), {
       version: 2, orderId: id, artwork: selected.artwork, size: selected.size, quantity: selected.quantity,
       attemptId: id, sku: selected.sku, fileIdentity: fileIdentity(selected.file), unitCents: selected.unitCents,
@@ -430,14 +452,17 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     if (!savedReview || !Number.isSafeInteger(savedReview.expires) || savedReview.expires <= Date.now()) {
       throw new StudioError(409, 'The order review has expired. Review shipping and tax again.');
     }
-    let selected = fulfillmentDetails(savedReview, config);
+    const original = fulfillmentDetails(savedReview, config);
+    let selected = await applyPromotion(original, savedReview.promotionCode, 409);
     if (config.destinationQuotes) selected = await destinationOffer(quoteOrder, census, config, selected);
     const offer = checkOffer(selected);
     await requireArtwork(selected.artwork);
     const { artwork, size, quantity, unitCents, taxBps, taxShipping, recipient, attemptId, sku, file } = selected;
     const { shippingCents } = offer;
     if (savedReview.orderId !== input.reviewId || savedReview.attemptId !== input.reviewId ||
-        unitCents !== savedReview.unitCents || taxBps !== savedReview.taxBps || taxShipping !== savedReview.taxShipping ||
+        unitCents !== savedReview.unitCents || offer.discountCents !== (savedReview.discountCents ?? 0) ||
+        offer.promotionCode !== savedReview.promotionCode ||
+        offer.originalPrintCents !== (savedReview.originalPrintCents ?? savedReview.printCents) || taxBps !== savedReview.taxBps || taxShipping !== savedReview.taxShipping ||
         selected.approvedSupplierCents !== savedReview.approvedSupplierCents ||
         selected.supplierQuoteCents !== savedReview.supplierQuoteCents ||
         savedReview.printCents !== offer.printCents || savedReview.shippingCents !== offer.shippingCents ||
@@ -461,6 +486,8 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     await requireEnabled();
     if (savedReview.expires <= Date.now()) throw new StudioError(409, 'The order review has expired.');
     await claimTest(attemptId);
+    // Recheck the server-side campaign immediately before issuing the payment link.
+    if (savedReview.promotionCode) await applyPromotion(original, savedReview.promotionCode, 409);
     const { payment_link: link } = await square('/online-checkout/payment-links', {
       idempotency_key: attemptId,
       order: squareOrderFor(config, selected),
@@ -480,6 +507,10 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       supplierQuoteCents: selected.supplierQuoteCents,
       lineName, version: 2, recipientBox: encryptRecipient(recipient, link.order_id, config.dataKey),
       sku, fileIdentity: fileIdentity(file),
+      ...(offer.promotionCode && {
+        promotionCode: offer.promotionCode, discountCents: offer.discountCents,
+        originalPrintCents: offer.originalPrintCents,
+      }),
       ...(config.purchaseAnalytics && input.analytics && { analytics: purchaseConsent(input.analytics) }), state: 'awaiting_payment', createdAt: now(),
     };
     checkOrder(order, record, config.locationId);
@@ -489,7 +520,8 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       const previous = fulfillmentDetails(data, config);
       if (data.attemptId !== attemptId || hash(previous.recipient) !== hash(recipient) ||
           data.artwork !== artwork || data.size !== size || data.quantity !== quantity ||
-          data.totalCents !== record.totalCents || data.paymentId || data.state !== 'awaiting_payment') {
+          data.totalCents !== record.totalCents || data.promotionCode !== record.promotionCode ||
+          data.discountCents !== record.discountCents || data.paymentId || data.state !== 'awaiting_payment') {
         throw new StudioError(409, 'This checkout attempt is no longer available.');
       }
     }
@@ -598,6 +630,13 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
 
   async function admin(input) {
     if (!adminActions.has(input.action)) throw new StudioError(400, 'Unknown admin action.');
+    if (input.action === 'promotion-disable' || input.action === 'promotion-enable') {
+      if (config.mode !== 'live') throw new StudioError(409, 'Promotions require live checkout.');
+      const disabled = input.action === 'promotion-disable';
+      const saved = await store.setJSON(promotionKey, { disabled, updatedAt: now() });
+      if (!saved.modified) throw new StudioError(503, 'The promotional code setting could not be saved.');
+      return { promotionCode, enabled: !disabled && Date.now() < promotionEnd };
+    }
     if (input.action === 'pause' || input.action === 'resume') {
       const paused = input.action === 'pause';
       if (!paused && input.confirm !== 'resume-studio-print') throw new StudioError(409, 'Explicit resume confirmation is required.');
@@ -616,6 +655,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
         return record && {
           orderId: record.orderId, paymentLinkId: record.paymentLinkId, artwork: record.artwork, size: record.size,
           state: record.state, approval: record.approval ?? null, createdAt: record.createdAt,
+          ...(record.promotionCode && { promotionCode: record.promotionCode, discountCents: record.discountCents }),
         };
       }));
       return { orders: entries.filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };

@@ -219,3 +219,22 @@ displayed as Coming Soon at $180 and $380. Five-print quote baselines are
 $77.85 and $82.85, respectively, before any post-submit supplier tax.
 Proposed landed allowances of $90 and $95 require separate approval and
 are not active. Verify five separate artwork lines before enabling bundles.
+
+## FOREST40 promotion
+
+The code applies to one Studio Print in live checkout through the end of
+December 31, 2026 Eastern time. New discounted Square links stop at midnight
+Eastern on January 1, 2027. The server rechecks the promotion when a reviewed
+order proceeds to Square. Size prices on the site remain $45 and $95.
+
+Use the existing authenticated `studio_admin` helper with the **production**
+origin and its admin token. Disable the promotion without redeploying with
+`studio_admin '{"action":"promotion-disable"}'`. Confirm the response says
+`"enabled":false`. Before the cutoff, `{"action":"promotion-enable"}` restores
+it. This control does not stop regular checkout.
+
+An already-issued Square payment link can remain payable after the promotion
+closes. Use the authenticated `list` action to identify FOREST40 orders with
+unpaid links and reconcile or deactivate those links in Square when a hard
+cutoff is needed. A valid payment on an existing link is still verified and
+fulfilled at the amount already quoted.

@@ -1115,3 +1115,78 @@ test('Google failures cannot block fulfillment and supplier failures do not hide
   assert.equal(g.drafts.size, 0);
   assert.equal(g.purchases.length, 1);
 });
+
+const forestCampaignPolicy = { ...launchPolicy, square: policy.square, origins: policy.origins };
+const forestCampaignEnd = Date.parse('2027-01-01T05:00:00Z');
+
+test('FOREST40 prices all five artworks and both sizes, verifies payment and preserves draft contents', async t => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-15T12:00:00Z'));
+  const f = fixture({ GA4_MEASUREMENT_PROTOCOL_SECRET: 'mock-secret' }, 'production', forestCampaignPolicy);
+  const notify = id => f.notify(id, undefined, 'COMPLETED', new Date(Date.now()).toISOString());
+  for (const artwork of Object.keys(catalog.artworks)) {
+    for (const [size, originalPrintCents, printCents, discountCents, taxCents] of [
+      ['9x12', 4500, 2700, 1800, 279], ['12x16', 9500, 5700, 3800, 489],
+    ]) {
+      const input = customer({ artwork, size, promotionCode: ' forest40 ' });
+      const reviewed = await f.post('review', input);
+      assert.equal(reviewed.status, 200, await reviewed.clone().text());
+      const review = await reviewed.json();
+      const totalCents = printCents + 1285 + taxCents;
+      assert.equal(review.promotionCode, 'FOREST40');
+      assert.deepEqual([review.originalPrintCents, review.printCents, review.discountCents, review.shippingCents,
+        review.taxCents, review.totalCents], [originalPrintCents, printCents, discountCents, 1285, taxCents, totalCents]);
+      const checkoutInput = { reviewId: review.reviewId, analytics: analyticsConsent, promotionCode: 'ignored' };
+      const link = await f.post('checkout', checkoutInput);
+      assert.equal(link.status, 200, await link.clone().text());
+      const { orderId } = await link.json();
+      assert.equal((await (await f.post('checkout', checkoutInput)).json()).orderId, orderId);
+      assert.equal(f.orders.get(orderId).line_items[0].base_price_money.amount, printCents);
+      const record = f.records.get('order-' + orderId).data;
+      assert.equal(record.promotionCode, 'FOREST40');
+      assert.equal(record.discountCents, discountCents);
+      const wrong = { amount: 1, currency: 'USD' };
+      assert.equal((await notify(f.pay(orderId, { amount_money: wrong, total_money: wrong }))).status, 502);
+      assert.equal(f.records.get('order-' + orderId).data.prodigiId, undefined);
+      await f.admin({ action: 'promotion-disable' });
+      const payment = f.pay(orderId);
+      assert.equal((await notify(payment)).status, 200);
+      assert.equal((await notify(payment)).status, 200);
+      const draft = [...f.drafts.values()].find(order => order.merchantReference === orderId);
+      assert.equal(draft.items[0].sku, catalog.variants[size]);
+      assert.equal(draft.items[0].quantity, 1);
+      assert(draft.items[0].assets[0].url.includes(artwork));
+      assert.equal(f.submits(), 0);
+      const analytics = f.purchases.at(-1).events[0].params;
+      assert.deepEqual([analytics.value, analytics.coupon, analytics.items[0].discount],
+        [printCents / 100, 'FOREST40', discountCents / 100]);
+      await f.admin({ action: 'promotion-enable' });
+    }
+  }
+  assert.equal(f.drafts.size, 10);
+  assert.equal(f.purchases.length, 10);
+});
+
+test('FOREST40 rejects invalid, stacked, disabled and expired codes before creating a link', async t => {
+  let current = forestCampaignEnd - 60_000;
+  t.mock.method(Date, 'now', () => current);
+  const f = fixture({}, 'production', forestCampaignPolicy);
+  const input = customer({ promotionCode: 'FOREST40' });
+  for (const promotionCode of ['wrong', 'FOREST40,FOREST40', ['FOREST40']]) {
+    assert.equal((await f.post('review', { ...input, promotionCode })).status, 400);
+  }
+  assert.equal((await f.post('review', { ...input, artwork: 'dragon-lily' })).status, 400);
+  assert.equal((await f.post('admin', { action: 'promotion-disable' })).status, 401);
+  const review = await (await f.post('review', input)).json();
+  assert.equal(review.expires, forestCampaignEnd);
+  assert.equal((await (await f.admin({ action: 'promotion-disable' })).json()).enabled, false);
+  assert.equal((await f.post('review', input)).status, 400);
+  assert.equal((await f.post('checkout', { reviewId: review.reviewId })).status, 409);
+  const regular = await f.post('review', { ...input, promotionCode: '' });
+  assert.equal((await regular.json()).printCents, 4500);
+  assert.equal((await (await f.admin({ action: 'promotion-enable' })).json()).enabled, true);
+  current = forestCampaignEnd;
+  assert.equal((await f.post('review', input)).status, 400);
+  assert.equal((await f.post('checkout', { reviewId: review.reviewId })).status, 409);
+  assert.equal((await (await f.admin({ action: 'promotion-enable' })).json()).enabled, false);
+  assert.equal(f.orders.size, 0);
+});
