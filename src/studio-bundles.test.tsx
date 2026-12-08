@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from 'vitest';
-import { cleanup, render, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { StudioEditions } from './studio/StudioEditions';
 import { studioCollectionBundle, studioEditions } from './studio/editions';
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it('presents both size bundles with confirmed retail values, prices and savings, without checkout or placeholders',()=>{
  const {container}=render(<MemoryRouter><StudioEditions/></MemoryRouter>);
  const options=[...container.querySelectorAll('.studio-bundle-option')];
@@ -33,4 +33,13 @@ it('records auditable proportional revenue weights and defers profit/donation ca
   expect(bundle.profitCalculation.requiredInputs).toEqual(['productionCosts','paymentFees','fulfillmentExpenses']);
   expect(bundle).not.toHaveProperty('donationAmount');
  });
+});
+
+it('opens the selected bundle checkout only when the live status enables bundles', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ mode: 'live', checkout: true, bundles: true })));
+  const { container } = render(<MemoryRouter><StudioEditions/></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose 12 × 16 inches' }));
+  expect(screen.getByText('Buy the Complete Studio Collection')).toBeTruthy();
+  expect(screen.queryByLabelText('Promotional code')).toBeNull();
+  expect(container.querySelectorAll('.studio-bundle-artworks img')).toHaveLength(5);
 });

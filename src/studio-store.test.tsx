@@ -42,10 +42,10 @@ it('links listing cards to standalone products and rejects unknown products',()=
  render(<MemoryRouter initialEntries={['/studio-editions/missing/']}><Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes></MemoryRouter>);
  expect(screen.getByRole('heading',{name:'Page not found.'})).toBeTruthy();
 });
-it('places inquiry-only Forest originals and Studio Editions before earlier collections without changing inventory',()=>{
+it('places Studio Editions and inquiry-only Forest originals before earlier collections without changing inventory',()=>{
  const {container}=render(<MemoryRouter><AvailableArt/></MemoryRouter>);
  const groups=[...container.querySelector('.available-art')!.children].filter(n=>n.tagName==='SECTION');
- expect(groups.map(n=>n.querySelector('h2')?.textContent)).toEqual(['Forest & Flowers — Original Artworks','Forest & Flowers — Studio Editions','Earlier Collections']);
+ expect(groups.map(n=>n.querySelector('h2')?.textContent)).toEqual(['Forest & Flowers — Studio Editions','Forest & Flowers — Original Artworks','Earlier Collections']);
  expect(container.querySelectorAll('.available-painting')).toHaveLength(6);
  expect(container.querySelectorAll('.available-forest-painting')).toHaveLength(8);
  expect(container.querySelector('.available-forest-originals')?.textContent).toContain('availability by inquiry');

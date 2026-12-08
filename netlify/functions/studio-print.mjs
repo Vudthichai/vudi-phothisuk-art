@@ -102,7 +102,9 @@ export function createHandler({ env = process.env, launchPolicy = policy, openSt
       }
       if (action === 'status' && request.method === 'GET') {
         const service = studioService(config, openStore(config), providers(config, fetcher, reportProvider), artworkStore);
-        return reply({ mode: config.mode, checkout: await service.enabled(), maxQuantity: config.maxQuantity });
+        const checkout = await service.enabled();
+        return reply({ mode: config.mode, checkout, maxQuantity: config.maxQuantity,
+          ...(checkout && await service.bundlesEnabled() && { bundles: true }) });
       }
       if (request.method !== 'POST' || !['review', 'checkout', 'webhook', 'admin'].includes(action)) {
         return reply({ error: 'Not found.' }, 404);

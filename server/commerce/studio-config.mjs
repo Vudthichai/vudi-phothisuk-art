@@ -109,6 +109,7 @@ export function studioConfig(env, deployContext, policy, { preflight = false } =
     artworkKey: derive('artwork signatures'), dataKey: derive('recipient encryption'),
     testInvite: createHmac('sha256', derive('test invites')).update(`${merchantId}:${policy.testRun}`).digest('hex'),
     testRun: policy.testRun, variants: catalog.variants, destinations,
+    bundlesEnabled: env.STUDIO_BUNDLES_ENABLED === 'true',
     destinationQuotes, retailCollectionStates: policy.retailCollectionStates, standardShippingCents: policy.standardShippingCents,
     productionCostCents: policy.productionCostCents, individualSupplierAllowances: policy.individualSupplierAllowances,
     promotionFeeReserve: policy.promotionFeeReserve,
@@ -126,8 +127,10 @@ function field(value, length, optional = false) {
 
 export function selection(input, config) {
   const { artwork, size, quantity, country, attemptId } = input;
+  const bundle = artwork === 'complete-studio-collection';
   if (typeof artwork !== 'string' || typeof size !== 'string' ||
-      !Object.hasOwn(catalog.artworks, artwork) || !Object.hasOwn(catalog.prices, size) ||
+      (!bundle && !Object.hasOwn(catalog.artworks, artwork)) ||
+      (bundle && (config.mode !== 'live' || !config.destinationQuotes)) || !Object.hasOwn(catalog.prices, size) ||
       !integer(quantity, 1, config.maxQuantity) || typeof attemptId !== 'string' ||
       !/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(attemptId)) {
     throw new StudioError(400, 'Choose an available Studio Print, size, and quantity.');
@@ -148,8 +151,12 @@ export function selection(input, config) {
     throw new StudioError(400, 'This address is outside the approved shipping area.');
   }
   return {
-    artwork, size, quantity, attemptId, title: catalog.artworks[artwork], unitCents: catalog.prices[size],
-    sku: config.variants[size], file: artworkReference(config.origin, artwork),
+    artwork, size, quantity, attemptId, title: bundle ? 'Forest & Flowers — The Complete Studio Collection' : catalog.artworks[artwork],
+    unitCents: (bundle ? catalog.bundlePrices : catalog.prices)[size],
+    sku: config.variants[size],
+    ...(bundle
+      ? { bundleFiles: catalog.bundleArtworkIds.map(id => ({ artwork: id, file: artworkReference(config.origin, id) })) }
+      : { file: artworkReference(config.origin, artwork) }),
     ...(!config.destinationQuotes && {
       taxBps: rate.taxBps, taxShipping: rate.taxShipping,
       shippingCents: rate.shippingCents[size], approvedSupplierCents: rate.approvedSupplierCents[size],
@@ -186,7 +193,7 @@ export function fulfillmentDetails(record, config) {
     name: recipient.name, email: recipient.email, country: addr.countryCode, line1: addr.line1,
     line2: addr.line2, city: addr.townOrCity, state: addr.stateOrCounty, zip: addr.postalOrZipCode,
   }, config);
-  if (resolved.sku !== record.sku || fileIdentity(resolved.file) !== record.fileIdentity) {
+  if (resolved.sku !== record.sku || selectionFileIdentity(resolved) !== record.fileIdentity) {
     throw new StudioError(409, 'The order print binding requires manual reconciliation.');
   }
   return resolved;
@@ -195,4 +202,11 @@ export function fulfillmentDetails(record, config) {
 export function fileIdentity(value) {
   const url = https(value);
   return createHash('sha256').update(url.origin + url.pathname).digest('hex');
+}
+
+export function selectionFileIdentity(selected) {
+  return selected.bundleFiles
+    ? createHash('sha256').update(JSON.stringify(selected.bundleFiles.map(({ artwork, file }) =>
+      [artwork, fileIdentity(file)]))).digest('hex')
+    : fileIdentity(selected.file);
 }

@@ -172,11 +172,12 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
       const [line] = body.items;
       const usd = cents => ({ amount: (cents / 100).toFixed(2), currency: 'USD' });
       const production = line.catalogueVariantId.endsWith('9X12') ? 1300 : 1400;
+      const lineItems = body.items.map((item, index) => ({ id: badQuoteLineId ? null : 'line-' + index, ...item, unitPrice: usd(production), lineTotal: usd(production * item.quantity) }));
       return Response.json({ data: {
-        lineItems: [{ id: badQuoteLineId ? null : 'line', ...line }], shipments: [{ itemIds: ['line'], fulfillmentLocation: { countryCode: 'US', labCode: 'prodigi_us' } }],
+        lineItems, shipments: [{ itemIds: lineItems.map(item => item.id), fulfillmentLocation: { countryCode: 'US', labCode: 'prodigi_us' } }],
         shippingOptions: destinationOptions,
-        items: usd(production), shipping: usd(destinationShipping), tax: usd(180),
-        total: usd(production + 180 + destinationShipping),
+        items: usd(production * body.items.length), shipping: usd(destinationShipping), tax: usd(180),
+        total: usd(production * body.items.length + 180 + destinationShipping),
       } });
     }
     if (url.hostname === 'api.prodigi.com') {
@@ -194,8 +195,8 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
         const key = init.headers['Idempotency-Key'];
         assert.equal(key.length, 64);
         if (!drafts.has(key)) drafts.set(key, {
-          ...body, items: body.items.map(item => ({
-            ...item, id: 'item-1', status: 'pending',
+          ...body, items: body.items.map((item, index) => ({
+            ...item, id: 'item-' + (index + 1), status: 'pending',
             assets: item.assets.map(asset => ({ ...asset, status: 'NotYetDownloaded' })),
           })),
           id: `prodigi-${drafts.size + 1}`, status: 'draft', allowedActions: ['submit'],
@@ -1323,4 +1324,91 @@ test('a Square link issued before FOREST40 expires cannot carry the $1 floor on 
   assert.equal((await f.post('review', input)).status, 400);
   assert.equal(f.orders.size, 1);
   assert.equal(f.submits(), 0);
+});
+
+test('bundle gate is independent of individual checkout and refuses promotions and invalid selections', async () => {
+  const bundle = customer({ artwork: 'complete-studio-collection' });
+  const off = fixture({}, 'production', forestCampaignPolicy);
+  assert.equal((await off.post('review', bundle)).status, 503);
+  const f = fixture({ STUDIO_BUNDLES_ENABLED: 'true' }, 'production', forestCampaignPolicy);
+  assert.equal((await (await f.status()).json()).bundles, true);
+  assert.equal((await f.post('review', { ...bundle, promotionCode: 'FOREST40' })).status, 400);
+  for (const change of [{ quantity: 2 }, { size: '9x13' }]) {
+    assert((await f.post('review', { ...bundle, ...change })).status >= 400);
+  }
+  f.invalidateQuoteLineId();
+  assert.equal((await f.post('review', bundle)).status, 409);
+  await f.admin({ action: 'bundle-disable' });
+  assert.equal((await f.post('review', bundle)).status, 503);
+  assert.equal((await (await f.status()).json()).checkout, true);
+  assert.equal(f.orders.size, 0);
+});
+
+for (const [size, merchandise, production, landed, sku] of [
+  ['9x12', 18000, '65.00', 9000, 'GLOBAL-PAP-9X12'],
+  ['12x16', 38000, '70.00', 9500, 'GLOBAL-PAP-12X16'],
+]) {
+  test('verified bundle ' + size + ' binds five files once and holds on cost or funding discrepancies', async () => {
+    const f = fixture({ STUDIO_BUNDLES_ENABLED: 'true' }, 'production', forestCampaignPolicy);
+    const result = await f.purchase(customer({ artwork: 'complete-studio-collection', size, zip: '15213' }));
+    assert.equal(result.status, 200, await result.clone().text());
+    const { orderId } = await result.json();
+    const paymentId = f.pay(orderId, { processing_fee: [{ amount_money: { amount: 500, currency: 'USD' } }] });
+    assert.equal((await f.notify(paymentId)).status, 200);
+    assert.equal((await f.notify(paymentId)).status, 200);
+    assert.equal(f.drafts.size, 1);
+    assert.equal(f.draftCalls.length, 1);
+    const record = f.records.get('order-' + orderId).data;
+    assert.equal(record.unitCents, merchandise);
+    assert.equal(record.shippingCents, 1285);
+    assert.equal(record.taxCents, Math.round(merchandise * .07) + Math.round(1285 * .07));
+    const draft = [...f.drafts.values()][0];
+    assert.equal(draft.submit, false);
+    assert.equal(draft.items.length, 5);
+    const urls = draft.items.map(item => {
+      assert.equal(item.sku, sku);
+      assert.equal(item.quantity, 1);
+      assert.equal(item.assets.length, 1);
+      return item.assets[0].url;
+    });
+    assert.equal(new Set(urls).size, 5);
+    for (const url of urls) assert.equal((await f.download(url)).status, 200);
+    assert.equal(record.bundleMargin.lines.reduce((sum, line) => sum + line.revenueCents, 0), merchandise + 1285);
+    assert.equal(record.bundleMargin.lines.reduce((sum, line) => sum + line.landedCents, 0), landed);
+    assert.equal(record.bundleMargin.lines.filter(line => line.donationCents > 0).length, 2);
+    const prepare = fields => f.admin({ action: 'prepare-dashboard', confirm: 'prepare-dashboard-fulfillment', orderId, ...fields });
+    const funds = { confirmFunds: 'verified-available-funds', availableFundsCents: landed };
+    const usd = amount => ({ currency: 'USD', amount });
+    draft.totals = { items: usd(production), shipping: usd('12.85'), tax: usd('1.80'), total: usd((Number(production) + 14.65).toFixed(2)) };
+    assert.equal((await (await prepare()).json()).code, 'BUNDLE_FUNDS_UNVERIFIED');
+    const prepared = await prepare(funds);
+    assert.equal(prepared.status, 200, await prepared.clone().text());
+    const originalTotal = draft.totals.total;
+    draft.totals.total = usd('100.00');
+    assert.equal((await (await prepare(funds)).json()).code, 'SUPPLIER_CAP');
+    draft.totals.total = originalTotal;
+    f.pay(orderId, { processing_fee: [{ amount_money: { amount: 8500, currency: 'USD' } }] });
+    assert.equal((await (await prepare(funds)).json()).code, 'BUNDLE_FINANCIAL_HOLD');
+    draft.status = 'shipped';
+    const reconciled = await f.admin({
+      action: 'reconcile-bundle', confirm: 'reconcile-settled-bundle', orderId,
+      settledSquareFeeCents: 589, finalSupplierInvoiceCents: Math.round((Number(production) + 14.65) * 100),
+      actualArtworkCosts: record.bundleItemCosts,
+    });
+    assert.equal(reconciled.status, 200, await reconciled.clone().text());
+    const { bundleReconciliation } = await reconciled.json();
+    assert.equal(bundleReconciliation.lines.reduce((sum, line) => sum + line.feeCents, 0), 589);
+    assert.equal(bundleReconciliation.lines.reduce((sum, line) => sum + line.landedCents, 0), Math.round((Number(production) + 14.65) * 100));
+    assert.equal(f.submits(), 0);
+  });
+}
+
+test('a bundle payment amount mismatch cannot create a supplier draft', async () => {
+  const f = fixture({ STUDIO_BUNDLES_ENABLED: 'true' }, 'production', forestCampaignPolicy);
+  const link = await f.purchase(customer({ artwork: 'complete-studio-collection' }));
+  assert.equal(link.status, 200);
+  const { orderId } = await link.json();
+  const paid = f.pay(orderId, { amount_money: { amount: 4500, currency: 'USD' } });
+  assert.equal((await f.notify(paid)).status, 502);
+  assert.equal(f.draftCalls.length, 0);
 });

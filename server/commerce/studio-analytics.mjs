@@ -21,7 +21,7 @@ export function purchaseConsent(input) {
 }
 
 export function purchasePayload(order) {
-  const title = Object.hasOwn(catalog.artworks, order.artwork) && catalog.artworks[order.artwork];
+  const title = order.artwork === 'complete-studio-collection' ? 'Forest & Flowers — The Complete Studio Collection' : Object.hasOwn(catalog.artworks, order.artwork) && catalog.artworks[order.artwork];
   if (!title) throw new Error('Unknown artwork');
   return {
     client_id: order.analytics.clientId,
