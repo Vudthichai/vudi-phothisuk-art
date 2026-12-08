@@ -5,10 +5,10 @@ Dedicated branch: `feat/home-print-commission-editorial`, based on main `69e5cde
 ## Implemented
 
 - Preserve the signature, “Make some art today.” opening, Mother Nature component/photographs/controls, and accompanying Forest & Flowers narrative.
-- Condense Oceans and Regal homepage features into Selected Collections, using unchanged authentic painting images and the same destination pages.
-- Add “Bring a little nature home.” with the existing approved Mother Nature room mockup, complete authentic Studio Print designs for Mother Nature, Ethereal Bloom and Tiger Lily, centralized $45/$95 size pricing, an Explore Studio Editions link and framing disclaimer.
+- Remove Selected Collections from the homepage. Oceans and Regal remain accessible through the existing Collections menu and Available Art; their pages, data and SEO are unchanged.
+- Add “Bring a little nature home.” with the existing approved Mother Nature room mockup, complete authentic Studio Print designs for all five artworks: Mother Nature, Ethereal Bloom, Tiger Lily, 75 Leaves and A Forest Forgotten, centralized $45/$95 size pricing, an Explore Studio Editions link and framing disclaimer.
 - Add “Something uniquely yours.” with residential, commercial and personal commission copy and a functional email invitation; no fixed prices or timelines.
-- Organize the artist introduction, preserve its MSAT monogram plus existing footer branding, retain artist/contact links and the unchanged official Spotify component/Open in Spotify link.
+- Give the artist introduction a clearer logo/text hierarchy and full-width mobile copy, with artist/contact links beneath. Align its spacing with the existing Spotify section and footer. Preserve both MSAT placements, artist text and the unchanged official Spotify component/Open in Spotify link.
 - Add Studio Editions directly to shared desktop/mobile navigation.
 - Move the unchanged StudioEditions listing before originals on Available Art. Add small category jump links so original paintings and earlier collections remain easy to reach. Preserve original ordering and prices.
 
@@ -41,11 +41,11 @@ The tool preserves byte-identical copies of all six originals outside Git at `/w
 
 - 47 relevant homepage, navigation, original-art listings, Studio and Spotify tests passed.
 - TypeScript/production build, SEO checks and all 15 COA routes passed.
-- Browser checks at 1440, 768, 390 and 320px: preserved opening, both print prices, three approved print images, no public promotion copy, mobile Studio navigation/closing behavior, prints before originals, no horizontal overflow and no initial Spotify requests. No AR asset requests during homepage browsing.
-- Screenshots and numeric checks: `/workspace/previews/home-print-commission-editorial/`.
+- Browser checks at 1440, 768, 390 and 320px: preserved opening, both print prices, five approved print images and their exact product destinations; one five-column desktop row and centered 3+2 grid at tablet/mobile widths, no public promotion copy, mobile Studio navigation/closing behavior, prints before originals, no horizontal overflow and no initial Spotify requests. No AR asset requests during homepage browsing.
+- Screenshots and numeric checks: `/workspace/previews/home-print-commission-simplified/`.
 - Existing source files under server, Netlify functions, AR, analytics, checkout, product pages, SEO, catalog data and dependencies have no changes.
 - No additional Spotify development; playback restrictions remain Spotify-controlled.
 
 ## Review status
 
-Draft PR and isolated HTTPS preview only. No production deployment or merge authorized. Opening-night photo ingestion is the outstanding asset-dependent work; keep the PR draft until original JPEGs are supplied and the exhibition feature is reviewed on desktop/mobile.
+Draft PR and isolated HTTPS preview only. No production deployment or merge authorized. The latest simplification preserves the homepage opening, the Studio room/copy/size prices/primary button and commission section byte-for-byte; only the featured-print lineup and bottom presentation change. Opening-night photo ingestion is the outstanding asset-dependent work; keep the PR draft until original JPEGs are supplied and the exhibition feature is reviewed on desktop/mobile.

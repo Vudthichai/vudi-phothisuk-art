@@ -3,24 +3,36 @@
     "homeNoOverflow": true,
     "availablePrintsFirst": true,
     "studioNavigation": true,
-    "spotifyInitiallyUnloaded": true
+    "spotifyInitiallyUnloaded": true,
+    "featuredPrints": 5,
+    "selectedCollectionsRemoved": true,
+    "printGrid": "five-column"
   },
   "768": {
     "homeNoOverflow": true,
     "availablePrintsFirst": true,
     "studioNavigation": true,
-    "spotifyInitiallyUnloaded": true
+    "spotifyInitiallyUnloaded": true,
+    "featuredPrints": 5,
+    "selectedCollectionsRemoved": true,
+    "printGrid": "centered-3-plus-2"
   },
   "390": {
     "homeNoOverflow": true,
     "availablePrintsFirst": true,
     "studioNavigation": true,
-    "spotifyInitiallyUnloaded": true
+    "spotifyInitiallyUnloaded": true,
+    "featuredPrints": 5,
+    "selectedCollectionsRemoved": true,
+    "printGrid": "centered-3-plus-2"
   },
   "320": {
     "homeNoOverflow": true,
     "availablePrintsFirst": true,
     "studioNavigation": true,
-    "spotifyInitiallyUnloaded": true
+    "spotifyInitiallyUnloaded": true,
+    "featuredPrints": 5,
+    "selectedCollectionsRemoved": true,
+    "printGrid": "centered-3-plus-2"
   }
 }
