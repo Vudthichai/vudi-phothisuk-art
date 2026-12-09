@@ -4,7 +4,7 @@ import './StudioPlaylist.css';
 const playlistUrl = 'https://open.spotify.com/playlist/1yPKqH9fszS1eUoPiubrAI';
 export function StudioPlaylistLink() {
   return <a className="studio-playlist-link" href={playlistUrl} target="_blank" rel="noopener noreferrer">
-    Studio playlist on Spotify <span aria-hidden="true">↗</span>
+    Studio playlist on Spotify
   </a>;
 }
 export function StudioPlaylist() {
