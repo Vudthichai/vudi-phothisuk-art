@@ -14,7 +14,7 @@ import { studioArtwork, studioBase, studioEditionFor, studioEditionTerms, studio
 import { StudioCheckout, useStudioCheckout } from './StudioCheckout';
 import './StudioStore.css';
 function ConsolidatedShipping() {
-  return <p><strong>More art. Same shipping.</strong><br/>Mix and match your favorite artworks and sizes. At review, we check whether your order qualifies for $12.85 Standard shipping within the contiguous United States.</p>;
+  return <p><strong>More art. Same shipping.</strong><br/>Enjoy $12.85 flat-rate standard shipping on eligible U.S. Studio Print orders of up to 10 prints. Mix and match your favorite artworks and sizes.</p>;
 }
 export function StudioListing() {
   const access = useStudioCheckout(false);
