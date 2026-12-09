@@ -63,7 +63,7 @@ export function ArtworkStudioEdition({ artworkId }: { artworkId: string }) {
   if (!edition) return null;
   const artwork = studioArtwork(edition);
   return <section className="studio-edition-panel" id="studio-edition" aria-labelledby="studio-edition-heading">
-    <Link to={studioProductPath(edition)} className="studio-preview-image" aria-label={studioPrintShopLabel(artwork.title)}><ForestPhotograph image={studioPrimaryImage(edition)} sizes="(max-width:700px) 35vw, 200px"/></Link>
+    <Link to={studioProductPath(edition)} className="studio-preview-image" aria-label={`View Studio Print information for ${artwork.title}`}><ForestPhotograph image={studioPrimaryImage(edition)} sizes="(max-width:700px) 35vw, 200px"/></Link>
     <div><h2 id="studio-edition-heading">{artwork.title} — {studioEditionTerms.label}</h2><PrintStartingPrice/><Link className="text-link" to={studioProductPath(edition)}>{studioPrintShopLabel(artwork.title)}</Link></div>
   </section>;
 }
