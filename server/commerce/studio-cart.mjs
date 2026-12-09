@@ -1,6 +1,6 @@
 import { StudioError } from './studio-config.mjs';
 import { retailTaxFor, supplierCents } from './studio-finance.mjs';
-import { contribution, promotionEnd } from './studio-promotion-margin.mjs';
+import { contribution, promotionCode, promotionEnd } from './studio-promotion-margin.mjs';
 
 const inquiry = 'A consolidated Standard quote is unavailable. Please contact us for a bulk quote.';
 const sum = (lines, value) => lines.reduce((total, line) => total + value(line), 0);
@@ -16,25 +16,34 @@ export async function cartOffer(quoteOrder, census, config, selected) {
   }).catch(() => { throw unavailable(); });
   const [items, shipping, tax, total] = ['items', 'shipping', 'tax', 'total'].map(part => supplierCents(quote?.[part]));
   const supplierLines = quote?.lineItems;
-  const expected = selected.cartLines.map(line => line.sku + ':' + line.quantity).sort();
+  const expected = new Map();
+  for (const line of selected.cartLines) {
+    expected.set(line.sku, (expected.get(line.sku) ?? 0) + line.quantity);
+  }
   const production = sum(selected.cartLines, line => config.productionCostCents[line.size] * line.quantity);
-  // Preserve distinct lines. Consolidation must be proved by the shipment's item IDs.
+  // Quote IDs describe shipment contents, not artwork identity. Prodigi may
+  // combine or split identical SKUs. Reconcile quantity and price by SKU.
   const shipment = quote?.shipments?.[0];
   const ids = Array.isArray(supplierLines) ? supplierLines.map(line => line?.id) : [];
-  const actual = Array.isArray(supplierLines) && supplierLines.map(line => {
-    if (typeof line?.catalogueVariantId !== 'string') return '';
+  const actual = new Map();
+  const validLines = Array.isArray(supplierLines) && supplierLines.length > 0 && supplierLines.every(line => {
+    if (typeof line?.catalogueVariantId !== 'string' || !Number.isSafeInteger(line.quantity) || line.quantity < 1) return false;
     const sku = line.catalogueVariantId.toUpperCase();
     const size = Object.keys(config.variants).find(key => config.variants[key] === sku);
     const unit = config.productionCostCents[size];
-    return unit > 0 && supplierCents(line.unitPrice) === unit && supplierCents(line.lineTotal) === unit * line.quantity
-      ? sku + ':' + line.quantity : '';
-  }).sort();
+    if (!expected.has(sku) || !(unit > 0) || supplierCents(line.unitPrice) !== unit ||
+        supplierCents(line.lineTotal) !== unit * line.quantity) return false;
+    const quantity = (actual.get(sku) ?? 0) + line.quantity;
+    actual.set(sku, quantity);
+    return quantity <= expected.get(sku);
+  });
   const taxReserve = Math.max(tax ?? 0, Math.ceil((production + shipping) * 0.10));
   const approvedSupplierCents = production + shipping + taxReserve;
-  if (!actual || actual.join('|') !== expected.join('|') ||
+  if (!validLines || [...expected].some(([sku, quantity]) => actual.get(sku) !== quantity) ||
       ids.some(id => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length ||
-      quote?.shipments?.length !== 1 || shipment?.fulfillmentLocation?.countryCode !== 'US' ||
+      !Array.isArray(quote?.shipments) || quote.shipments.length !== 1 || shipment?.fulfillmentLocation?.countryCode !== 'US' ||
       shipment.fulfillmentLocation.labCode !== 'prodigi_us' || !Array.isArray(shipment.itemIds) ||
+      (shipment.cost !== undefined && supplierCents(shipment.cost) !== shipping) ||
       shipment.itemIds.length !== ids.length || ids.some(id => !shipment.itemIds.includes(id)) ||
       [items, shipping, tax, total].some(value => value === null) ||
       items !== production || shipping !== config.standardShippingCents || total !== items + shipping + tax ||
@@ -80,8 +89,8 @@ export function cartMargin(order, config, { actualFee = 0, payment, settledCosts
     const merchandise = line.unitCents * line.quantity;
     const result = contribution({ artwork: line.artwork, revenueCents: merchandise + freight(line.quantity),
       feeCents: processing(merchandise), landedCents: production[index] + supplierShared(line.quantity) }, 100000000);
-    const exception = order.promotionCode && line.artwork === '75-leaves' && line.size === '9x12' &&
-      (payment ? Number.isFinite(capture) && capture < promotionEnd : Date.now() < promotionEnd);
+    const exception = order.promotionCode === promotionCode && line.artwork === '75-leaves' && line.size === '9x12' &&
+      (payment ? payment.status === 'COMPLETED' && Number.isFinite(capture) && capture < promotionEnd : Date.now() < promotionEnd);
     const minimumCents = order.promotionCode ? (exception ? 100 : 500) * line.quantity : 0;
     if (!result || (!settledCosts && result.remainingCents < minimumCents)) {
       throw new StudioError(409, 'This cart cannot be offered at the reviewed price. Adjust the cart or request a bulk quote.', 'CART_MARGIN');

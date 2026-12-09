@@ -487,6 +487,9 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     await requireEnabled();
     const id = randomUUID();
     let selected = selection({ ...input, attemptId: id }, config);
+    if (selected.cartLines && selected.cartLines.reduce((count, line) => count + line.quantity, 0) > catalog.consumerCartMaxPrints) {
+      throw new StudioError(409, `For more than ${catalog.consumerCartMaxPrints} prints, please request a bulk quote.`, 'CART_BULK_INQUIRY');
+    }
     await requireBundleAccess(selected);
     selected = await applyPromotion(selected, input.promotionCode);
     await requireSelectedArtwork(selected);

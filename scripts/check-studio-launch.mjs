@@ -102,6 +102,8 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
       total_money: { currency: 'USD', amount: subtotal + shipping + tax } };
   }
   let destinationShipping = 1285;
+  let consolidateQuote = false;
+  let splitShipment = false;
   let destinationOptions = [{ method: 'standard' }];
   let county = '42003';
   let badQuoteLineId = false;
@@ -171,13 +173,19 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
       if (quoteFailure) return new Response('sensitive upstream response fixture', { status: 503 });
       assert(['PA', 'CA'].includes(body.shippingAddress.stateOrCounty));
       const usd = cents => ({ amount: (cents / 100).toFixed(2), currency: 'USD' });
-      const lineItems = body.items.map((item, index) => {
+      const requested = consolidateQuote ? [...new Set(body.items.map(item => item.catalogueVariantId))].map(sku => ({
+        catalogueVariantId: sku, quantity: body.items.filter(item => item.catalogueVariantId === sku)
+          .reduce((total, item) => total + item.quantity, 0),
+      })).reverse() : body.items;
+      const lineItems = requested.map((item, index) => {
         const unit = item.catalogueVariantId.endsWith('9X12') ? 1300 : 1400;
         return { id: badQuoteLineId ? null : 'line-' + index, ...item, unitPrice: usd(unit), lineTotal: usd(unit * item.quantity) };
       });
       const production = lineItems.reduce((sum, item) => sum + Math.round(Number(item.lineTotal.amount) * 100), 0);
       return Response.json({ data: {
-        lineItems, shipments: [{ itemIds: lineItems.map(item => item.id), fulfillmentLocation: { countryCode: 'US', labCode: 'prodigi_us' } }],
+        lineItems, shipments: (splitShipment ? lineItems.map(item => [item]) : [lineItems]).map(group => ({
+          itemIds: group.map(item => item.id), fulfillmentLocation: { countryCode: 'US', labCode: 'prodigi_us' },
+        })),
         shippingOptions: destinationOptions,
         items: usd(production), shipping: usd(destinationShipping), tax: usd(180),
         total: usd(production + 180 + destinationShipping),
@@ -248,6 +256,8 @@ function fixture(overrides = {}, context = 'production', launchPolicy = policy) 
     setQuoteCurrency: value => { quoteCurrency = value; }, setQuoteFailure: value => { quoteFailure = value; },
     invalidateQuoteLineId: () => { badQuoteLineId = true; },
     rejectMuseumAddress: () => { rejectMuseum = true; },
+    consolidateQuotes: () => { consolidateQuote = true; },
+    splitShipments: value => { splitShipment = value; },
     setDestinationShipping: value => { destinationShipping = value; },
     setDestinationOptions: value => { destinationOptions = value; },
     setCounty: value => { county = value; },
@@ -1435,6 +1445,10 @@ test('cart validates one mixed checkout, discount, payment, duplicate events and
   assert.equal((await off.post('review', input)).status, 503);
   const f = fixture({ STUDIO_CART_ENABLED: 'true' }, 'production', forestCampaignPolicy);
   assert.equal((await (await f.status()).json()).cart, true);
+  f.consolidateQuotes();
+  f.splitShipments(true);
+  assert.equal((await f.post('review', input)).status, 409);
+  f.splitShipments(false);
   f.setDestinationShipping(1500);
   assert.equal((await f.post('review', input)).status, 409);
   f.setDestinationShipping(1285);
@@ -1462,15 +1476,29 @@ test('cart validates one mixed checkout, discount, payment, duplicate events and
   const draft = [...f.drafts.values()][0];
   assert.equal(draft.items.length, 3);
   assert.equal(draft.submit, false);
+  const largePrints = draft.items.filter(item => item.sku === 'GLOBAL-PAP-12X16');
+  assert.equal(largePrints.length, 2);
+  assert.notEqual(largePrints[0].assets[0].url, largePrints[1].assets[0].url);
+  assert.equal((await f.download(largePrints[0].assets[0].url)).status, 200);
   assert.equal(draft.items.reduce((sum, row) => sum + row.quantity, 0), 4);
   const usd = amount => ({ currency: 'USD', amount });
   draft.totals = { items: usd('54.00'), shipping: usd('12.85'), tax: usd('1.80'), total: usd('68.65') };
   const prepare = () => f.admin({ action: 'prepare-dashboard', confirm: 'prepare-dashboard-fulfillment', confirmFunds: 'verified-available-funds', availableFundsCents: 10000, orderId });
+  const originalArtwork = largePrints[1].assets[0].url;
+  largePrints[1].assets[0].url = largePrints[0].assets[0].url;
+  assert.equal((await prepare()).status, 409);
+  largePrints[1].assets[0].url = originalArtwork;
   const result = await prepare();
   assert.equal(result.status, 200, await result.clone().text());
   const { cartMargin } = await result.json();
   assert.equal(cartMargin.find(line => line.artwork === '75-leaves' && line.size === '9x12').minimumCents, 200);
   assert.equal(cartMargin.find(line => line.artwork === 'a-forest-forgotten').donationPercent, 20);
+  assert.equal(cartMargin.find(line => line.artwork === 'a-forest-forgotten').minimumCents, 500);
+  assert.equal(cartMargin.find(line => line.artwork === '75-leaves' && line.size === '12x16').minimumCents, 500);
+  f.pay(orderId, { processing_fee, card_details: { card_payment_timeline: {
+    captured_at: new Date(forestCampaignEnd).toISOString(),
+  } } });
+  assert.equal((await (await prepare()).json()).code, 'CART_MARGIN');
   draft.totals.total = usd('90.00');
   assert.equal((await prepare()).status, 409);
   assert.equal(f.submits(), 0);
@@ -1485,6 +1513,9 @@ test('a regular larger cart exceeds legacy limits without bypassing shipping or 
   const f = fixture({ STUDIO_CART_ENABLED: 'true' }, 'production', forestCampaignPolicy);
   assert.equal((await f.post('review', { ...input, promotionCode: 'FOREST40' })).status, 400);
   assert.equal((await f.post('review', { ...input, cart: [{ artwork: 'complete-studio-collection', size: '9x12', quantity: 1 }] })).status, 400);
+  const bulk = await f.post('review', { ...input, cart: [{ artwork: 'mother-nature', size: '9x12', quantity: 11 }] });
+  assert.equal((await bulk.json()).code, 'CART_BULK_INQUIRY');
+  assert.equal((await f.post('review', { ...input, cart: [{ artwork: 'mother-nature', size: '9x12', quantity: 10 }] })).status, 200);
   const reviewed = await f.post('review', input);
   assert.equal(reviewed.status, 200, await reviewed.clone().text());
   const { reviewId, printCents, shippingCents } = await reviewed.json();
