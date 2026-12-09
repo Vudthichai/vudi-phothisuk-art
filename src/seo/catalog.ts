@@ -14,7 +14,7 @@ const artistRef = { '@id': artist['@id'] };
 type Node = Record<string, unknown>;
 export type SeoPage = {
   path: string; title: string; description: string; images: { src: string; alt: string }[];
-  graph: Node[]; legacy?: string;
+  graph: Node[]; legacy?: string; sharingPreviewPath?: string;
 };
 const title = (name: string) => `${name} | Vudi Phothisuk Art`;
 const page = (path: string, name: string, description: string, extra: Partial<SeoPage> = {}): SeoPage => ({ path: canonicalPath(path), title: title(name), description, images: [], graph: [], ...extra });
@@ -121,6 +121,7 @@ for (const record of certificateRecords) {
   pages.push(page(record.path, `${art.title} — ${designation} — Digital Certificate`,
     `Digital reference record for ${art.title} by Vudi Phothisuk, Forest & Flowers — 2026. ${designation}. Certificate reference: ${record.reference}.`, {
       images: [{ src: image.variants.at(-1)!.src, alt: image.alt }],
+      sharingPreviewPath: `/collections/forest-and-flowers/${art.slug}`,
       graph: [{ '@type': 'CreativeWork', '@id': absolute(record.path) + '#certificate', url: absolute(record.path), name: `${art.title} — digital certificate reference`, creator: artistRef, identifier: record.reference, isBasedOn: { '@id': absolute(`/collections/forest-and-flowers/${art.slug}/`) + '#artwork' } }],
     }));
 }
@@ -130,7 +131,7 @@ export const findPage = (path: string) => pages.find(p => p.path === canonicalPa
 export function metadata(path: string) {
   const found = findPage(canonicalPath(path) === '/contact/' ? '/about/' : path);
   const current = found ?? page(path, 'Page not found', 'This page could not be found in the Vudi Phothisuk Art portfolio.');
-  const key = current.path === '/' ? '/' : current.path.slice(0, -1);
+  const key = current.sharingPreviewPath ?? (current.path === '/' ? '/' : current.path.slice(0, -1));
   const preview = (previews as Record<string, { image: string; alt: string }>)[key];
   // Sharing images remain curated; narrative and factual metadata come from the catalog.
   const social = preview ? { image: absolute('/sharing/' + preview.image), alt: preview.alt } : undefined;

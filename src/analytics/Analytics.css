@@ -3,3 +3,17 @@
 .analytics-notice p{margin:0 0 12px}.analytics-notice a{text-decoration:underline}.analytics-notice .analytics-detail{font-size:12px}.analytics-actions{display:flex;flex-wrap:wrap;gap:12px}.analytics-actions button{flex:1;padding:12px 16px;background:#f7f5ef;color:#12351d;border:1px solid #12351d;font:inherit;cursor:pointer}.analytics-notice button:focus-visible,.analytics-preferences:focus-visible{outline:3px solid #93643b;outline-offset:3px}.analytics-close{margin-top:12px;padding:8px;border:0;background:none;color:#12351d;font:inherit;text-decoration:underline;cursor:pointer}
 
 .analytics-notice details{font-size:12px;margin:0 0 12px}.analytics-notice summary{cursor:pointer;text-decoration:underline}.analytics-notice details p{margin:12px 0}
+
+@media (max-width: 600px) {
+  .analytics-notice {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 10px;
+    right: 10px;
+    padding: 12px;
+    line-height: 1.45;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+  }
+  .analytics-notice p, .analytics-notice details { margin-bottom: 8px; }
+  .analytics-actions { gap: 8px; }
+  .analytics-actions button { min-height: 44px; padding: 8px; }
+}

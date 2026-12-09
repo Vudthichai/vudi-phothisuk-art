@@ -24,11 +24,11 @@ test('every catalog route ships meaningful HTML, unique standard metadata, socia
     assert(!descriptions.has(page.description), `duplicate description: ${page.path}`); descriptions.add(page.description);
     assert.equal(doc.querySelectorAll('link[rel="canonical"]').length, 1);
     assert.equal(doc.querySelector('link[rel="canonical"]').href, site + page.path);
-    if (meta.social) {
-      assert.equal(doc.querySelector('meta[property="og:url"]').content, site + page.path);
-      assert.equal(doc.querySelector('meta[property="og:image"]').content, meta.social.image);
-      assert.equal(doc.querySelector('meta[name="twitter:card"]').content, 'summary_large_image');
-    } else assert(page.path.startsWith('/coa/'), `missing sharing metadata: ${page.path}`);
+    assert(meta.social, `missing sharing metadata: ${page.path}`);
+    assert.equal(doc.querySelector('meta[property="og:url"]').content, site + page.path);
+    assert.equal(doc.querySelector('meta[property="og:image"]').content, meta.social.image);
+    assert.equal(doc.querySelector('meta[name="twitter:card"]').content, 'summary_large_image');
+    if (page.path.startsWith('/coa/')) assert.equal(meta.social.image, metadata(page.sharingPreviewPath).social.image);
     assert(doc.querySelector('#root main h1'), `missing heading: ${page.path}`);
     assert(doc.querySelector('#root main').textContent.length > 80, `empty page: ${page.path}`);
     const graph = JSON.parse(doc.querySelector('#page-schema').textContent)['@graph'];
@@ -41,7 +41,7 @@ test('every catalog route ships meaningful HTML, unique standard metadata, socia
       assert(!('offers' in artwork));
     }
     for (const image of doc.querySelectorAll('img[src]')) if (image.getAttribute('src').startsWith('/')) await access('dist' + image.getAttribute('src'));
-    if (meta.social) await access('dist' + new URL(meta.social.image).pathname);
+    await access('dist' + new URL(meta.social.image).pathname);
   }
 });
 
