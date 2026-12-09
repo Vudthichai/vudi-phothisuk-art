@@ -10,7 +10,7 @@ import { FullscreenArtworkViewer } from '../forest/FullscreenArtworkViewer';
 import { studioGallery } from './gallery';
 import { ExploreStudioCollection } from './ExploreStudioCollection';
 import { StudioEditions } from './StudioEditions';
-import { studioArtwork, studioBase, studioEditionFor, studioEditionTerms, studioPrice, studioSizes } from './editions';
+import { studioArtwork, studioBase, studioEditionFor, studioPrice, studioSizes } from './editions';
 import { StudioCheckout, useStudioCheckout } from './StudioCheckout';
 import './StudioStore.css';
 function PrintCraft() {
@@ -43,8 +43,14 @@ export function StudioProduct() {
   if (!edition) return <NotFound/>;
   return <Product key={edition.id} edition={edition}/>;
 }
-function SizeOptions({ size, placement, onSizeChange }: { size: string; placement: 'gallery' | 'details'; onSizeChange: (sizeId: string) => void }) {
-  return <fieldset className={`studio-size-options studio-size-options-${placement}`}><legend>Print size</legend>{studioSizes.map(option => <label key={option.id}><input type="radio" name={`print-size-${placement}`} value={option.id} checked={size === option.id} onChange={() => onSizeChange(option.id)}/><span>{option.label} — {studioPrice(option.priceCents)}</span></label>)}</fieldset>;
+function SizeOptions({ size, onSizeChange }: { size: string; onSizeChange: (sizeId: string) => void }) {
+  return <fieldset className="studio-size-options studio-size-options-details">
+    <legend>Print size</legend>
+    {studioSizes.map(option => <label key={option.id}>
+      <input type="radio" name="studio-print-size" value={option.id} checked={size === option.id} onChange={() => onSizeChange(option.id)}/>
+      <span>{option.label} — {studioPrice(option.priceCents)}</span>
+    </label>)}
+  </fieldset>;
 }
 function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEditionFor>> }) {
   const artwork = studioArtwork(edition);
@@ -66,37 +72,83 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
     setSize(sizeId);
     setViewIndex(Math.max(0, next));
   }
-  return <section className="section page studio-store">
-    <nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to={studioBase + '/'}>Studio Editions</Link><Link to="/available-art">Available Art</Link><Link to="/collections/forest-and-flowers">Forest &amp; Flowers</Link></nav>
-    <div className="studio-product-layout"><div className="studio-product-gallery"><button type="button" className={`studio-product-image${views[viewIndex].kind === 'clean' ? ' studio-paper-view' : ''}`} aria-label={`Enlarge ${artwork.title} ${views[viewIndex].label.toLowerCase()}`} onClick={() => setOpen(true)}><ForestPhotograph image={image} eager sizes="(max-width:700px) 86vw, 52vw"/></button><p className="studio-gallery-caption">{views[viewIndex].label}{views[viewIndex].kind !== 'clean' && ` · ${selected.label}`}</p><SizeOptions size={size} placement="gallery" onSizeChange={selectSize}/><p className="studio-framing-note">Prints are sold unframed.{views[viewIndex].kind === 'reference' && ' Room view and framing are illustrative.'}</p><button type="button" className="text-link studio-inspect" onClick={() => setOpen(true)}>Inspect print detail</button>{views.length > 1 && <div className="studio-gallery-views" role="group" aria-label="Print views">{views.map((view,index) => <button key={view.id} type="button" aria-pressed={index === viewIndex} onClick={() => setViewIndex(index)}><ForestPhotograph image={{...view.image,alt:''}} sizes="100px"/><span>{view.label}</span></button>)}</div>}</div>
-      <div className="studio-product-copy"><h1>{artwork.title}</h1><p className="studio-product-designation">Studio Print · Forest &amp; Flowers</p><p className="studio-product-price"><strong>{studioPrice(selected.priceCents)}</strong><span>Selected size · {checkoutAvailable ? 'Available to order' : studioEditionTerms.status}</span></p><StudioGivingSummary edition={edition}/>
-        <SizeOptions size={size} placement="details" onSizeChange={selectSize}/>
-        <p className="studio-size-note" aria-live="polite">{selected.label} — {studioPrice(selected.priceCents)} · {checkoutAvailable ? 'Available to order' : studioEditionTerms.status}</p>
-        <p>Unsigned, open-edition reproduction by Vudi Phothisuk. {studioEditionTerms.ordering} Online checkout requires JavaScript.</p>
-        <details className="studio-returns-policy" id="studio-returns-policy" open={Boolean(checkoutAvailable) || undefined}>
-          <summary>Returns policy</summary>
-          <p>All Studio Prints are made to order. All sales are final. Returns or exchanges for change of mind are not accepted. If your print arrives damaged, defective, or incorrect, please contact us within 14 days of delivery so we can arrange an appropriate resolution. This policy does not limit your applicable consumer rights.</p>
-        </details>
-        {checkoutAvailable && access.cart && <>
-          <ConsolidatedShipping/>
-          <button type="button" onClick={() => {
-            const count = lines.find(line => line.artwork === edition.artworkId && line.size === size)?.quantity ?? 0;
-            if (count < 10000) {
-              setQuantity(edition.artworkId, size, count + 1);
-              setAdded(`Added ${artwork.title} in ${selected.label}.`);
-            }
-          }}>Add to cart</button>
-          {' '}<Link className="text-link" to="/studio-editions/#studio-cart">View cart ({lines.reduce((sum, line) => sum + line.quantity, 0)})</Link>
-          <p role="status">{added}</p>
-        </>}
-        {checkoutAvailable && !access.cart && <StudioCheckout artwork={edition.artworkId} title={artwork.title} size={selected} invite={access.invite}/>}
-        <PrintCraft/>
-        <ArtAtScale/>
-        <section className="studio-product-description" aria-labelledby="studio-description-title"><h2 id="studio-description-title">About the original painting</h2>{artwork.description.slice(0,2).map(paragraph => <p key={paragraph}><JunglekeepersText text={paragraph}/></p>)}<p>A fine-art reproduction of the original mixed-media painting.</p></section>
-        <StudioGiving edition={edition}/>
-        <Link className="text-link" to={`/collections/forest-and-flowers/${artwork.slug}/`}>View the original artwork</Link>
+  const cartAvailable = checkoutAvailable && access.cart;
+  const singleCheckout = checkoutAvailable && !access.cart;
+  const [introduction, ...story] = artwork.description;
+
+  function addToCart() {
+    const count = lines.find(line => line.artwork === edition.artworkId && line.size === size)?.quantity ?? 0;
+    if (count >= 10000) return;
+    setQuantity(edition.artworkId, size, count + 1);
+    setAdded(`Added ${artwork.title} in ${selected.label}.`);
+  }
+
+  return <section className="section page studio-store studio-product">
+    <nav className="studio-breadcrumbs" aria-label="Studio navigation">
+      <Link to={studioBase + '/'}>Studio Editions</Link>
+      <Link to="/available-art">Available Art</Link>
+      <Link to="/collections/forest-and-flowers">Forest &amp; Flowers</Link>
+    </nav>
+    <div className="studio-product-layout">
+      <div className="studio-product-gallery">
+        <button type="button" className={`studio-product-image${views[viewIndex].kind === 'clean' ? ' studio-paper-view' : ''}`}
+          aria-label={`Enlarge ${artwork.title} ${views[viewIndex].label.toLowerCase()}`} onClick={() => setOpen(true)}>
+          <ForestPhotograph image={image} eager sizes="(max-width:700px) 86vw, 52vw"/>
+        </button>
+        <div className="studio-gallery-caption-row">
+          <p className="studio-gallery-caption">{views[viewIndex].label}</p>
+          <button type="button" className="text-link studio-inspect" onClick={() => setOpen(true)}>Inspect print detail</button>
+        </div>
+        {views.length > 1 && <div className="studio-gallery-views" role="group" aria-label="Print views">
+          {views.map((view,index) => <button key={view.id} type="button" aria-pressed={index === viewIndex} onClick={() => setViewIndex(index)}>
+            <ForestPhotograph image={{...view.image,alt:''}} sizes="100px"/><span>{view.label}</span>
+          </button>)}
+        </div>}
+        <p className="studio-framing-note">Prints are sold unframed.{views[viewIndex].kind === 'reference' && ' Room view and framing are illustrative.'}</p>
+      </div>
+      <div className="studio-product-copy">
+        <h1>{artwork.title}</h1>
+        <p className="studio-product-designation">Studio Print · Forest &amp; Flowers</p>
+        <p className="studio-product-price" aria-live="polite"><strong>{studioPrice(selected.priceCents)}</strong></p>
+        {introduction && <p className="studio-product-intro"><JunglekeepersText text={introduction}/></p>}
+        <StudioGivingSummary edition={edition}/>
+        <SizeOptions size={size} onSizeChange={selectSize}/>
+        <div className="studio-product-actions">
+          {cartAvailable && <>
+            <button type="button" className="studio-primary-action" onClick={addToCart}>Add to cart</button>
+            <Link className="text-link" to="/studio-editions/#studio-cart">View cart ({lines.reduce((sum, line) => sum + line.quantity, 0)})</Link>
+          </>}
+          {singleCheckout && <a className="studio-primary-action" href="#studio-print-order">Order this print</a>}
+          {!checkoutAvailable && <p className="studio-order-note">Made to order.</p>}
+          {cartAvailable && <span className="studio-cart-feedback" role="status">{added}</span>}
+        </div>
+        <noscript><p>For ordering assistance, <a className="text-link"
+          href={`mailto:vudiphothisukart@gmail.com?subject=${encodeURIComponent(`Studio Print inquiry: ${artwork.title}`)}`}>email the studio</a>.</p></noscript>
       </div>
     </div>
+
+    {singleCheckout && <section id="studio-print-order" className="studio-product-order" aria-label="Order this print">
+      <StudioCheckout artwork={edition.artworkId} title={artwork.title} size={selected} invite={access.invite}/>
+    </section>}
+
+    <div className="studio-product-editorial">
+      {cartAvailable && <ConsolidatedShipping/>}
+      <PrintCraft/>
+      <ArtAtScale/>
+    </div>
+    <details className="studio-returns-policy" id="studio-returns-policy">
+      <summary>Returns policy</summary>
+      <p>All Studio Prints are made to order. All sales are final. Returns or exchanges for change of mind are not accepted. If your print arrives damaged, defective, or incorrect, please contact us within 14 days of delivery so we can arrange an appropriate resolution. This policy does not limit your applicable consumer rights.</p>
+    </details>
+    <section className="studio-product-description" aria-labelledby="studio-description-title">
+      <h2 id="studio-description-title">About the original painting</h2>
+      <div className="studio-product-story">
+        {story.map(paragraph => <p key={paragraph}><JunglekeepersText text={paragraph}/></p>)}
+        <p>A fine-art reproduction of the original mixed-media painting. Unsigned, open-edition reproduction by Vudi Phothisuk.</p>
+      </div>
+      <StudioGiving edition={edition}/>
+      <Link className="text-link" to={`/collections/forest-and-flowers/${artwork.slug}/`}>View the original artwork</Link>
+    </section>
     <ExploreStudioCollection edition={edition}/>
     {open && <FullscreenArtworkViewer title={`${artwork.title} Studio Print`} images={views.map(view => view.image)} initialIndex={viewIndex} onClose={() => setOpen(false)}/>}
   </section>;

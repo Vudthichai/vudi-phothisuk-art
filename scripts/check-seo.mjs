@@ -105,9 +105,9 @@ test('all five Studio Print pages publish ten priced variants without claiming l
   for (const page of productPages) {
     const doc = await documentFor(page);
     const url = site + page.path;
-    const copy = doc.querySelector('.studio-product-copy').textContent;
+    const copy = doc.querySelector('.studio-product').textContent;
     for (const phrase of ['Vudi Phothisuk', 'Unsigned, open-edition', 'Made to order',
-      '9 × 12 inches — $45', '12 × 16 inches — $95', 'check current online ordering availability']) {
+      '9 × 12 inches — $45', '12 × 16 inches — $95']) {
       assert(copy.includes(phrase), `Missing ${phrase} on ${page.path}`);
     }
     assert.doesNotMatch(copy, /Coming Soon|Available to order/);

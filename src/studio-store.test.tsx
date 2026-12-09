@@ -11,15 +11,13 @@ it('serves all five distinct product pages with confirmed size pricing and no ch
   for (const edition of studioEditions) {
     const view=render(<MemoryRouter initialEntries={[`/studio-editions/${edition.artworkId}/`]}><Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes></MemoryRouter>);
     const details=within(view.container.querySelector<HTMLFieldSetElement>('.studio-size-options-details')!);
-    const gallery=within(view.container.querySelector<HTMLFieldSetElement>('.studio-size-options-gallery')!);
-    expect(document.querySelector('.studio-product-price')?.textContent).toContain('$45Selected size · Made to order');
+    expect(document.querySelector('.studio-product-price')?.textContent).toContain('$45');
     expect(details.getAllByRole('radio')).toHaveLength(2);
-    expect(gallery.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
     expect(document.querySelector('.studio-framing-note')?.textContent).toBe('Prints are sold unframed. Room view and framing are illustrative.');
     expect(studioSizes.map(s=>s.priceCents)).toEqual([4500,9500]);
     const larger=details.getByRole('radio',{name:'12 × 16 inches — $95'});
     fireEvent.click(larger);expect((larger as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText('12 × 16 inches — $95 · Made to order')).toBeTruthy();
     expect(document.querySelector('.studio-product-price strong')?.textContent).toBe('$95');
     fireEvent.click(details.getByRole('radio',{name:'9 × 12 inches — $45'}));
     expect(document.querySelector('.studio-product-price strong')?.textContent).toBe('$45');
@@ -29,8 +27,9 @@ it('serves all five distinct product pages with confirmed size pricing and no ch
     const meta=metadata(`/studio-editions/${edition.artworkId}/`);
     expect(meta.title).toContain('Studio Print');expect(meta.description).toContain('Studio Print');
     expect(screen.getByText('Studio Print · Forest & Flowers')).toBeTruthy();
-    studioArtwork(edition).description.slice(0,2).forEach(p=>expect([...document.querySelectorAll('.studio-product-description p')].some(node=>node.textContent===p)).toBe(true));
-    expect(screen.getByText('A fine-art reproduction of the original mixed-media painting.')).toBeTruthy();
+    studioArtwork(edition).description.forEach(p=>expect([...document.querySelectorAll('.studio-product-intro, .studio-product-story p')].some(node=>node.textContent===p)).toBe(true));
+    expect(screen.getByText(/A fine-art reproduction of the original mixed-media painting/)).toBeTruthy();
+    expect(document.querySelector('.studio-returns-policy[open]')).toBeNull();
     expect(meta.indexable).toBe(true);expect(meta.graph[0]['@type']).toBe('ProductGroup');expect(meta.graph[0]).not.toHaveProperty('offers');expect(meta.social).toBeTruthy();
     view.unmount();
   }
