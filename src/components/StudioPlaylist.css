@@ -10,3 +10,6 @@
 .studio-listening-player iframe{display:block;width:100%;height:152px;border:0;border-radius:12px}
 @media(max-width:700px){.studio-listening{width:calc(100% - 32px);grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:30px;padding-top:20px}.studio-listening-copy h2{font-size:23px}.studio-listening-actions{gap:24px}.studio-listening-player{justify-self:start}}
 .studio-listening .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+
+.studio-playlist-link{display:inline-flex;align-items:center;gap:.35rem;min-height:44px;font:13px/1.5 Arial,Helvetica,sans-serif;color:#12351d;text-decoration:underline;text-underline-offset:3px}
+.studio-playlist-link:focus-visible{outline:2px solid #12351d;outline-offset:3px}
