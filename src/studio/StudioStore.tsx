@@ -1,3 +1,4 @@
+import { StudioCart, useStudioCart } from './StudioCart';
 import { trackPrint } from '../analytics/tracker';
 import { JunglekeepersText } from '../components/JunglekeepersText';
 import { StudioGiving, StudioGivingSummary } from './StudioGiving';
@@ -12,8 +13,12 @@ import { StudioEditions } from './StudioEditions';
 import { studioArtwork, studioBase, studioEditionFor, studioEditionTerms, studioPrice, studioSizes } from './editions';
 import { StudioCheckout, useStudioCheckout } from './StudioCheckout';
 import './StudioStore.css';
+function ConsolidatedShipping() {
+  return <p><strong>More art. Same shipping.</strong><br/>Mix and match your favorite artworks and sizes. At review, we check whether your order qualifies for $12.85 Standard shipping within the contiguous United States.</p>;
+}
 export function StudioListing() {
-  return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art">Available Art</Link><Link to="/collections/forest-and-flowers">Forest &amp; Flowers</Link></nav><p className="eyebrow">Forest &amp; Flowers</p><h1>Studio Editions</h1><StudioEditions title="Shop individual Studio Prints" listingLink={false}/></section>;
+  const access = useStudioCheckout(false);
+  return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art">Available Art</Link><Link to="/collections/forest-and-flowers">Forest &amp; Flowers</Link></nav><p className="eyebrow">Forest &amp; Flowers</p><h1>Studio Editions</h1>{access?.cart && <><ConsolidatedShipping/><StudioCart/></>}<StudioEditions title="Shop individual Studio Prints" listingLink={false}/></section>;
 }
 export function StudioProduct() {
   const { productSlug } = useParams();
@@ -33,6 +38,8 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
   const [open, setOpen] = useState(false);
   const selected = studioSizes.find(option => option.id === size)!;
   const access = useStudioCheckout();
+  const { lines, setQuantity } = useStudioCart();
+  const [added, setAdded] = useState('');
   const checkoutAvailable = access && (!access.invite || (edition.artworkId === 'mother-nature' && size === '9x12'));
   function selectSize(sizeId: string) {
     const nextSize = studioSizes.find(option => option.id === sizeId);
@@ -53,7 +60,20 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
           <summary>Returns policy</summary>
           <p>All Studio Prints are made to order. All sales are final. Returns or exchanges for change of mind are not accepted. If your print arrives damaged, defective, or incorrect, please contact us within 14 days of delivery so we can arrange an appropriate resolution. This policy does not limit your applicable consumer rights.</p>
         </details>
-        {checkoutAvailable && <StudioCheckout artwork={edition.artworkId} title={artwork.title} size={selected} invite={access.invite}/>}
+        {checkoutAvailable && access.cart && <>
+          <ConsolidatedShipping/>
+          <button type="button" onClick={() => {
+            const count = lines.find(line => line.artwork === edition.artworkId && line.size === size)?.quantity ?? 0;
+            if (count < 10000) {
+              setQuantity(edition.artworkId, size, count + 1);
+              setAdded(`Added ${artwork.title} in ${selected.label}.`);
+            }
+          }}>Add to cart</button>
+          {' '}<Link className="text-link" to="/studio-editions/#studio-cart">View cart ({lines.reduce((sum, line) => sum + line.quantity, 0)})</Link>
+          <p role="status">{added}</p>
+        </>}
+        {checkoutAvailable && !access.cart && <StudioCheckout artwork={edition.artworkId} title={artwork.title} size={selected} invite={access.invite}/>}
+        <section className="studio-product-description"><h2>Crafted for your space.</h2><p>Each Studio Print is produced on premium 240gsm lustre photographic paper. The refined lustre finish brings out the colors and intricate details of the original artwork.</p><p>Each print arrives unframed, ready for a frame of your choosing.</p></section>
         <section className="studio-product-description" aria-labelledby="studio-description-title"><h2 id="studio-description-title">About the original painting</h2>{artwork.description.slice(0,2).map(paragraph => <p key={paragraph}><JunglekeepersText text={paragraph}/></p>)}<p>A fine-art reproduction of the original mixed-media painting.</p></section>
         <StudioGiving edition={edition}/>
         <Link className="text-link" to={`/collections/forest-and-flowers/${artwork.slug}/`}>View the original artwork</Link>

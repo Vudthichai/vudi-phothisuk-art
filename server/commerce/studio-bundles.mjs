@@ -17,6 +17,7 @@ const validCents = value => Number.isSafeInteger(value) && value >= 0 && value <
 const unavailable = message => new StudioError(409, message, 'BUNDLE_FINANCIAL_HOLD');
 
 export function spendingLimits(order, config) {
+  if (order.artwork === 'studio-cart') return { customer: Number.MAX_SAFE_INTEGER, landed: order.approvedSupplierCents };
   if (order.artwork !== bundleId) return { customer: config.maxCustomerCents, landed: config.maxCostCents };
   return rules[order.size] ?? { customer: 0, landed: 0 };
 }

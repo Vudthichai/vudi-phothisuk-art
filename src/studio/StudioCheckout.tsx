@@ -1,12 +1,15 @@
 import { checkoutAnalytics, trackPrint } from '../analytics/tracker';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import type { CartLine } from './StudioCart';
+import { studioArtwork, studioEditionFor, studioSizes } from './editions';
 import type { StudioSize } from './editions';
 
 const endpoint = '/api/studio-print';
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 type CheckoutReview = {
   reviewId: string;
+  lines?: Array<CartLine & { unitCents: number }>;
   printCents: number;
   originalPrintCents: number;
   discountCents: number;
@@ -28,7 +31,7 @@ function isReview(value: CheckoutReview) {
 
 export function useStudioCheckout(allowInvite = true) {
   const inviteRef = useRef<string | undefined>(undefined);
-  const [access, setAccess] = useState<{ invite?: string; bundles?: boolean } | null>(null);
+  const [access, setAccess] = useState<{ invite?: string; bundles?: boolean; cart?: boolean } | null>(null);
   useEffect(() => {
     const fragment = allowInvite ? /^#studio-test=([a-f0-9]{64})$/.exec(window.location.hash)?.[1] : undefined;
     if (fragment) {
@@ -42,7 +45,7 @@ export function useStudioCheckout(allowInvite = true) {
         if (!response.ok) return;
         const result = await response.json();
         if (result.checkout === true && (result.mode === 'live' || (result.mode === 'live-test' && invite))) {
-          setAccess(result.mode === 'live-test' ? { invite } : { bundles: result.bundles === true });
+          setAccess(result.mode === 'live-test' ? { invite } : { bundles: result.bundles === true, cart: result.cart === true });
         }
       })
       .catch(() => {});
@@ -51,7 +54,7 @@ export function useStudioCheckout(allowInvite = true) {
   return access;
 }
 
-export function StudioCheckout({ artwork, title, size, invite, bundleTitles }: { artwork: string; title: string; size: StudioSize; invite?: string; bundleTitles?: string[] }) {
+export function StudioCheckout({ artwork, title, size, invite, bundleTitles, cart }: { artwork: string; title: string; size: StudioSize; invite?: string; bundleTitles?: string[]; cart?: CartLine[] }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [quote, setQuote] = useState<(CheckoutReview & { size: string }) | null>(null);
@@ -63,7 +66,7 @@ export function StudioCheckout({ artwork, title, size, invite, bundleTitles }: {
     event.preventDefault();
     if (busy.current) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
-    const details = { ...fields, artwork, size: size.id, quantity: 1, country: 'US' };
+    const details = { ...fields, artwork, size: size.id, quantity: 1, country: 'US', ...(cart && { cart }) };
     if (currentQuote && currentQuote.expires <= Date.now()) {
       setQuote(null);
       setError('This order review has expired. Review shipping and tax again.');
@@ -97,7 +100,7 @@ export function StudioCheckout({ artwork, title, size, invite, bundleTitles }: {
       const checkout = new URL(result.url);
       if (checkout.origin !== 'https://square.link' || checkout.username || checkout.password ||
           !/^\/u\/[a-z\d_-]+$/i.test(checkout.pathname)) throw new Error('Unexpected checkout destination');
-      if (!invite) trackPrint('begin_checkout', artwork, title, size.id, currentQuote.printCents, currentQuote);
+      if (!invite && !cart) trackPrint('begin_checkout', artwork, title, size.id, currentQuote.printCents, currentQuote);
       window.location.assign(checkout.href);
     } catch {
       setError('Checkout is unavailable. Please try again.');
@@ -107,9 +110,9 @@ export function StudioCheckout({ artwork, title, size, invite, bundleTitles }: {
     }
   }
 
-  return <form className="studio-checkout" aria-describedby={bundleTitles ? "studio-bundle-returns" : "studio-returns-policy"} onSubmit={submit} onChange={() => setQuote(null)}>
+  return <form className="studio-checkout" aria-describedby={cart ? "studio-cart-returns" : bundleTitles ? "studio-bundle-returns" : "studio-returns-policy"} onSubmit={submit} onChange={() => setQuote(null)}>
     <fieldset disabled={pending}>
-      <legend>{invite ? 'Private checkout test' : bundleTitles ? 'Buy the Complete Studio Collection' : 'Buy this Studio Print'}</legend>
+      <legend>{invite ? 'Private checkout test' : bundleTitles ? 'Buy the Complete Studio Collection' : cart ? 'Checkout' : 'Buy this Studio Print'}</legend>
       <p>{invite ? 'This private checkout uses a real payment.' : 'Standard shipping to eligible addresses in the contiguous U.S.'}</p>
       <label>Full name <input name="name" autoComplete="name" maxLength={100} required/></label>
       <label>Email <input name="email" type="email" autoComplete="email" maxLength={254} required/></label>
@@ -120,6 +123,11 @@ export function StudioCheckout({ artwork, title, size, invite, bundleTitles }: {
       <label>ZIP code <input name="zip" autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" maxLength={10} required/></label>
       {!invite && !bundleTitles && <label>Promotional code <input name="promotionCode" autoComplete="off" maxLength={32} spellCheck={false}/></label>}
       {currentQuote && bundleTitles && <div><p>Includes one of each artwork in {size.label}</p><ul>{bundleTitles.map(artwork => <li key={artwork}>{artwork}</li>)}</ul></div>}
+      {cart && currentQuote?.lines && <ul aria-label="Reviewed prints">{currentQuote.lines.map(line => {
+        const edition = studioEditionFor(line.artwork);
+        const option = studioSizes.find(size => size.id === line.size);
+        return edition && option && <li key={line.artwork + ':' + line.size}>{studioArtwork(edition).title} · {option.label} · {line.quantity} × {usd.format(line.unitCents / 100)}{line.unitCents !== option.priceCents && <> (was {usd.format(option.priceCents / 100)} each)</>}</li>;
+      })}</ul>}
       {currentQuote && <dl className="studio-quote" aria-live="polite">
         {currentQuote.promotionCode && <>
           <div><dt>Original print price</dt><dd>{usd.format(currentQuote.originalPrintCents / 100)}</dd></div>

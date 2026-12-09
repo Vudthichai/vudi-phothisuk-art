@@ -22,7 +22,7 @@ export function purchaseConsent(input) {
 
 export function purchasePayload(order) {
   const title = order.artwork === 'complete-studio-collection' ? 'Forest & Flowers — The Complete Studio Collection' : Object.hasOwn(catalog.artworks, order.artwork) && catalog.artworks[order.artwork];
-  if (!title) throw new Error('Unknown artwork');
+  if (!title && !order.cartLines) throw new Error('Unknown artwork');
   return {
     client_id: order.analytics.clientId,
     consent: { ad_user_data: 'DENIED', ad_personalization: 'DENIED' },
@@ -33,7 +33,12 @@ export function purchasePayload(order) {
       currency: 'USD', value: order.unitCents * order.quantity / 100,
       shipping: order.shippingCents / 100, tax: order.taxCents / 100,
       ...(order.promotionCode && { coupon: order.promotionCode }),
-      items: [{ item_id: order.artwork, item_name: title, item_variant: order.size,
+      items: order.cartLines ? order.cartLines.map(line => ({
+        item_id: line.artwork, item_name: catalog.artworks[line.artwork], item_variant: line.size,
+        quantity: line.quantity, price: line.unitCents / 100,
+        ...(order.promotionCode && { coupon: order.promotionCode,
+          discount: (catalog.prices[line.size] - line.unitCents) / 100 }),
+      })) : [{ item_id: order.artwork, item_name: title, item_variant: order.size,
         quantity: order.quantity, price: order.unitCents / 100,
         ...(order.promotionCode && { coupon: order.promotionCode, discount: order.discountCents / 100 }) }],
     } }],
