@@ -63,7 +63,6 @@ export const studioCollectionBundle = {
     return {
       id: `forest-collection-${size.id}`, sizeId: size.id, sizeLabel: size.label, galleryWallImage,
       priceCents, retailValueCents, savingsCents: retailValueCents - priceCents,
-      status: 'Coming Soon',
       revenueAllocation: {
         basis: 'relative-standalone-retail' as const,
         denominatorCents: retailValueCents,
@@ -74,7 +73,6 @@ export const studioCollectionBundle = {
         requiredInputs: ['productionCosts', 'paymentFees', 'fulfillmentExpenses'] as const },
     };
   }),
-  status: 'Coming Soon',
 } as const;
 export function studioArtwork(edition: StudioEdition) {
   const artwork = edition.collection.artworks.find(art => art.id === edition.artworkId);

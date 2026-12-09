@@ -56,7 +56,7 @@ export function StudioEditions({ title = 'Studio Editions', listingLink = true }
           </fieldset>
           <div aria-live="polite">
             <p className="studio-bundle-retail">Individual retail value {studioPrice(option.retailValueCents)}</p>
-            <p className="studio-price-status"><span className="studio-price">{studioPrice(option.priceCents)}</span>{!access?.bundles && <><span aria-hidden="true">—</span><span className="studio-status">{option.status}</span></>}</p>
+            <p className="studio-price-status"><span className="studio-price">{studioPrice(option.priceCents)}</span></p>
             <p className="studio-bundle-savings">Save {studioPrice(option.savingsCents)}</p>
           </div>
           {access?.bundles && <button type="button" className="studio-primary-action" onClick={() => {

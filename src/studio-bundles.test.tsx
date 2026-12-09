@@ -15,7 +15,7 @@ it('switches the single bundle photograph, price and savings with the selection'
  expect(bundle.getByRole('img').getAttribute('src')).toBe('/studio-editions/bundles/12x16-1280.webp');
  expect(bundle.getByText('Individual retail value $475')).toBeTruthy();
  expect(bundle.getByText('Save $95')).toBeTruthy();
- expect(bundle.getByText('Coming Soon')).toBeTruthy();
+ expect(bundle.queryByText(/coming soon/i)).toBeNull();
  expect(bundle.queryByRole('button', { name: 'Order collection' })).toBeNull();
  expect(container.querySelector('form')).toBeNull();
 });
