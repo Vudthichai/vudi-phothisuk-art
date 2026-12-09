@@ -51,7 +51,7 @@
 .studio-bundle-retail { margin-bottom:12px; }
 .studio-bundle-option .studio-price { font-size:1.2rem;font-weight:600; }
 .studio-bundle-savings { margin-top:10px; }
-.studio-bundle-gallery { margin:0 0 32px; }
+.studio-bundle-gallery { margin:0 0 .85rem; }
 .studio-bundle-gallery img { display:block;width:100%;height:auto; }
 @media(max-width:700px) { .studio-bundle-options { grid-template-columns:1fr;gap:30px; } }
 

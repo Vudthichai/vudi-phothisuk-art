@@ -41,10 +41,12 @@ export function StudioEditions({ title = 'Studio Editions', listingLink = true }
       {!access?.bundles && <p>Collection bundles are coming soon.</p>}
       <p>Five artworks. One collection. Bring the world of Forest &amp; Flowers into your home.</p>
       <ul className="studio-bundle-artworks">{bundleEditions.map(edition => <li key={edition.id}><Link to={studioProductPath(edition)} aria-label={`View Studio Print information for ${studioArtwork(edition).title}`}><ForestPhotograph image={studioPrimaryImage(edition)} sizes="(max-width:700px) 26vw, 17vw"/><span>{studioArtwork(edition).title}</span></Link></li>)}</ul>
-      <p>Five unsigned, open-edition prints by Vudi Phothisuk. All five are the same size and sold unframed.</p>
-      {studioCollectionBundle.galleryWallImage && <figure className="studio-bundle-gallery"><ForestPhotograph image={studioCollectionBundle.galleryWallImage} sizes="86vw"/></figure>}
+      <p>Five unsigned, open-edition prints by Vudi Phothisuk. All five are the same size and sold unframed. Room views are illustrative.</p>
       <div className="studio-bundle-options">{studioCollectionBundle.options.map(option => <section className="studio-bundle-option" key={option.id} aria-labelledby={option.id}>
         <h4 id={option.id}>{option.sizeLabel.replace(' inches', '')} Collection Bundle</h4>
+        <figure className="studio-bundle-gallery">
+          <ForestPhotograph image={option.galleryWallImage} sizes="(max-width:700px) 86vw, 43vw"/>
+        </figure>
         <p>Buy 4, get 1 free. Includes all five Forest &amp; Flowers Studio Prints in {option.sizeLabel}.</p>
         <p className="studio-bundle-retail">Individual retail value: {studioPrice(option.retailValueCents)}</p>
         <p className="studio-price-status"><span className="studio-price">{studioPrice(option.priceCents)}</span>{!access?.bundles && <><span aria-hidden="true">—</span><span className="studio-status">{option.status}</span></>}</p>

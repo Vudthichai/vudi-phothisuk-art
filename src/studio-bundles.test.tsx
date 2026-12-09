@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { StudioEditions } from './studio/StudioEditions';
 import { studioCollectionBundle, studioEditions } from './studio/editions';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-it('presents both size bundles with confirmed retail values, prices and savings, without checkout or placeholders',()=>{
+it('presents both size bundles with confirmed retail values, prices and savings, with size-specific photographs and no checkout',()=>{
  const {container}=render(<MemoryRouter><StudioEditions/></MemoryRouter>);
  const options=[...container.querySelectorAll('.studio-bundle-option')];
  expect(options).toHaveLength(2);
@@ -13,8 +13,12 @@ it('presents both size bundles with confirmed retail values, prices and savings,
   amounts.forEach(amount=>expect(options[i].textContent).toContain(amount));
   expect(within(options[i] as HTMLElement).getByText('Coming Soon')).toBeTruthy();
  }
- expect(studioCollectionBundle.galleryWallImage).toBeNull();
- expect(container.querySelector('.studio-bundle-gallery')).toBeNull();
+ for (const [index, size] of ['9x12', '12x16'].entries()) {
+  const image = options[index].querySelector<HTMLImageElement>('.studio-bundle-gallery img');
+  expect(image?.getAttribute('src')).toBe(`/studio-editions/bundles/${size}-1280.webp`);
+  expect(image?.getAttribute('srcset')).toContain(`/studio-editions/bundles/${size}-640.webp 640w`);
+ }
+ expect(container.textContent).toContain('sold unframed');
  expect(container.querySelector('form,a[href*="checkout"]')).toBeNull();
  expect(container.textContent).toMatch(/Buy 4, get 1 free/i);
 });

@@ -50,13 +50,18 @@ export const studioCollectionBundle = {
   id: 'complete-studio-collection',
   title: 'Forest & Flowers — The Complete Studio Collection',
   editionIds: bundleEditions.map(edition => edition.id),
-  // Approved gallery-wall photography can be supplied later; null renders nothing.
-  galleryWallImage: null as ForestImage | null,
   options: studioSizes.map(size => {
     const priceCents = catalog.bundlePrices[size.id as keyof typeof catalog.bundlePrices];
     const retailValueCents = size.priceCents * bundleEditions.length;
+    const galleryWallImage: ForestImage = {
+      id: `forest-collection-${size.id}-wall`, role: 'room',
+      alt: `Five Forest & Flowers ${size.label} Studio Prints shown in frames above a walnut sideboard.`,
+      variants: [{ width: 640, height: 360 }, { width: 1280, height: 720 }].map(({ width, height }) => ({
+        key: String(width), src: `/studio-editions/bundles/${size.id}-${width}.webp`, width, height,
+      })),
+    };
     return {
-      id: `forest-collection-${size.id}`, sizeId: size.id, sizeLabel: size.label,
+      id: `forest-collection-${size.id}`, sizeId: size.id, sizeLabel: size.label, galleryWallImage,
       priceCents, retailValueCents, savingsCents: retailValueCents - priceCents,
       status: 'Coming Soon',
       revenueAllocation: {
