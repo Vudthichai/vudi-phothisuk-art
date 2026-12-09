@@ -5,16 +5,6 @@
 .home-editorial .text-link{display:inline-flex;align-items:center;min-height:44px;font-size:13px}
 .home-editorial .button-link{display:inline-flex;align-items:center;justify-content:center;gap:20px;min-height:48px;font:14px/1.5 Arial,Helvetica,sans-serif;padding:12px 22px;text-align:center}
 .home-editorial :is(a,button):focus-visible{outline:2px solid #12351d;outline-offset:5px}
-.home-studio{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:36px 8%;align-items:center;padding-block:clamp(40px,6vw,80px)}
-.home-studio-room img{display:block;width:100%;height:auto;box-shadow:0 6px 20px #12351d0c}
-.home-studio-prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:24px 0 30px;font-family:Arial,Helvetica,sans-serif}
-.home-studio-prices dt{font-size:13px;margin-bottom:6px}.home-studio-prices dd{font-size:23px;font-weight:600;margin:0}
-.home-studio .home-studio-note{font-size:12px;line-height:1.7;margin-top:16px;color:#53634f}
-.home-studio-details{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(16px,2.5vw,36px);max-width:1120px;width:100%;margin:12px auto 0}
-.home-studio-details a{min-width:0;display:block;text-align:center}
-.home-studio-details img{display:block;width:100%;height:auto;max-height:260px;object-fit:contain;filter:drop-shadow(3px 6px 5px #18322018)}
-.home-studio-details span{display:block;font:400 clamp(17px,2vw,24px)/1.3 'Bodoni Moda',Georgia,serif;margin:16px 0 4px}
-.home-studio-details small{font-size:11px}
 .home-commissions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8%;align-items:center}
 .home-commissions .home-commission-note{font-size:12px;line-height:1.7;margin:16px 0 0;color:#53634f}
 .forest-home .home-artist-introduction{display:grid;grid-template-columns:72px minmax(0,1fr);gap:32px;align-items:start;padding-block:40px}
@@ -29,13 +19,8 @@
 .home-exhibition-photographs{display:flex;gap:16px;align-items:center;min-width:0}.home-exhibition-photographs figure{margin:0;flex:1;min-width:0}.home-exhibition-photographs img{display:block;width:100%;height:auto;max-height:310px;object-fit:contain}
 @media(max-width:700px){
  .home-editorial{width:calc(100% - 40px);padding-block:34px}
- .home-studio{grid-template-columns:minmax(0,1fr);gap:28px}.home-studio-room{max-width:430px;width:100%;margin:auto}.home-studio h2{max-width:340px}.home-studio-details{gap:14px;margin-top:6px}.home-studio-details img{max-height:180px}.home-studio-details span{font-size:18px;margin-top:12px}
  .home-commissions{grid-template-columns:minmax(0,1fr);gap:4px}.home-commissions h2{max-width:300px}.home-commissions .button-link{width:100%}
  .forest-home .home-artist-introduction{width:calc(100% - 40px);grid-template-columns:minmax(0,1fr);gap:18px;padding-block:32px}.home-artist-introduction .forest-monogram{width:52px;margin:0}.home-artist-introduction h2{font-size:30px;max-width:360px}.home-artist-introduction p:not(.eyebrow){font-size:14px}.home-artist-links{margin-top:14px;gap:4px 28px}
  .forest-home>.studio-listening{width:calc(100% - 40px);padding-top:22px;margin-bottom:26px}
  .home-exhibition{grid-template-columns:minmax(0,1fr);gap:24px}.home-exhibition-photographs{gap:12px}.home-exhibition-photographs img{max-height:240px}
 }
-@media(max-width:380px){.home-studio-details span{font-size:16px}.home-studio-details small{font-size:10px}}
-
-
-@media(max-width:1000px){.home-studio-details{grid-template-columns:repeat(6,minmax(0,1fr));gap:24px 14px;max-width:800px}.home-studio-details a{grid-column:span 2}.home-studio-details a:nth-child(4){grid-column:2/span 2}.home-studio-details a:nth-child(5){grid-column:4/span 2}}
