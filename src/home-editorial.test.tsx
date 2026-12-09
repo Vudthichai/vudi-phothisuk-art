@@ -8,7 +8,7 @@ import { Layout } from './components/Layout';
 import { HomeExhibition } from './home/HomeEditorial';
 import photographs from './home/exhibition-photographs.json';
 afterEach(cleanup);
-it('keeps the artist portfolio and commissions without a homepage print feature',()=>{
+it('keeps the artist portfolio and a compact playlist link',()=>{
  const {container}=render(<MemoryRouter><Home/></MemoryRouter>);
  expect(screen.getByRole('heading',{level:1,name:'Make some art today.'})).toBeTruthy();expect(container.querySelector('.mother-nature')).toBeTruthy();expect(screen.getByText(/A hidden goddess emerges/)).toBeTruthy();
  expect(screen.queryByText('Bring a little nature home.')).toBeNull();
@@ -19,8 +19,12 @@ it('keeps the artist portfolio and commissions without a homepage print feature'
  expect(screen.queryByRole('link',{name:'Meet the artist'})).toBeNull();
  expect(screen.queryByRole('link',{name:'Talk with Vudi'})).toBeNull();
  expect(container.querySelector('.home-artist-introduction')).toBeNull();
- expect(screen.getByRole('link',{name:/Open in Spotify/})).toBeTruthy();
- const commission=screen.getByRole('region',{name:'Something uniquely yours.'});expect(within(commission).getByRole('link',{name:/Start a commission/}).getAttribute('href')).toContain('mailto:vudiphothisukart@gmail.com');expect(container.textContent).not.toContain('FOREST40');expect(container.querySelector('img[src="/brand/msat-floral.png"]')).toBeNull();
+ const intro = screen.getByRole('region', { name: 'A presence within the forest.' });
+ expect(within(intro).getByRole('link', { name: 'Studio playlist on Spotify' }).getAttribute('href')).toBe('https://open.spotify.com/playlist/1yPKqH9fszS1eUoPiubrAI');
+ expect(screen.queryByRole('region', { name: 'In the studio' })).toBeNull();
+ expect(screen.queryByRole('region', { name: 'Something uniquely yours.' })).toBeNull();
+ expect(container.textContent).not.toContain('FOREST40');
+ expect(container.querySelector('img[src="/brand/msat-floral.png"]')).toBeNull();
 });
 it('removes Selected Collections from the homepage while retaining collection access in navigation and Available Art',()=>{
  const home=render(<MemoryRouter><Home/></MemoryRouter>);expect(screen.queryByRole('region',{name:'Selected Collections'})).toBeNull();expect(home.container.querySelector('.home-selected')).toBeNull();home.unmount();

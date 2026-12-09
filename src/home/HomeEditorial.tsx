@@ -13,6 +13,3 @@ export function HomeExhibition() {
     <div className="home-exhibition-photographs">{images.slice(0,3).map(image=><figure key={image.id}><ForestPhotograph image={image} sizes="(max-width:700px) 44vw, 24vw"/></figure>)}</div>
   </section>;
 }
-export function HomeCommissions() {
-  return <section className="home-editorial home-commissions" aria-labelledby="home-commissions-title"><div><p className="eyebrow">Commissioned artwork</p><h2 id="home-commissions-title">Something uniquely yours.</h2></div><div><p>A painting for your home, a distinctive commercial space, or a personal story you want to hold onto. Let’s talk about what you have in mind.</p><a className="button-link" href="mailto:vudiphothisukart@gmail.com?subject=Commissioned%20artwork%20inquiry">Start a commission conversation <span aria-hidden="true">→</span></a><p className="home-commission-note">Share a little about your space, the scale, and what inspires you.</p></div></section>;
-}

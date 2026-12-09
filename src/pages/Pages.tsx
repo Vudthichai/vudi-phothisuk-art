@@ -1,9 +1,9 @@
-import { StudioPlaylist } from '../components/StudioPlaylist';
+import { StudioPlaylistLink } from '../components/StudioPlaylist';
 import { ArtistProcessVideo } from './ArtistProcessVideo';
 import { OriginalPrice } from '../components/OriginalPrice';
 import { RoomStudy } from '../components/RoomStudy';
 import { MotherNature } from '../components/MotherNature';
-import { HomeExhibition, HomeCommissions } from '../home/HomeEditorial';
+import { HomeExhibition } from '../home/HomeEditorial';
 import { AvailableArt } from './AvailableArt';
 import { ExhibitionsPage } from './Exhibitions';
 import { Link, useParams, useLocation } from 'react-router-dom';
@@ -37,10 +37,8 @@ export function Home() {
       <div className="forest-masthead"><p>Vudi Phothisuk Art</p><h1 id="home-title"><span className="home-title-reveal">Make some art today.</span></h1><span>Paintings · Texture · Stories</span></div>
       <MotherNature/>
     </section>
-    <section className="forest-introduction" aria-labelledby="forest-title"><p className="eyebrow">Forest & Flowers</p><div><h2 id="forest-title">A presence within the forest.</h2><p>A hidden goddess emerges from leaves, vines, and flowers. Beside her, a pale river winds between densely textured mountains.</p><p><em>Mother Nature</em> considers our dependence on the natural world—and the difference between appreciating nature and believing we control it.</p><p className="forest-small">The complete Forest &amp; Flowers collection brings that attention to the natural world into ten paintings. <Link className="text-link" to="/collections/forest-and-flowers">Explore Forest &amp; Flowers</Link></p></div></section>
+    <section className="forest-introduction" aria-labelledby="forest-title"><p className="eyebrow">Forest & Flowers</p><div><h2 id="forest-title">A presence within the forest.</h2><p>A hidden goddess emerges from leaves, vines, and flowers. Beside her, a pale river winds between densely textured mountains.</p><p><em>Mother Nature</em> considers our dependence on the natural world—and the difference between appreciating nature and believing we control it.</p><p className="forest-small">The complete Forest &amp; Flowers collection brings that attention to the natural world into ten paintings. <Link className="text-link" to="/collections/forest-and-flowers">Explore Forest &amp; Flowers</Link></p><StudioPlaylistLink/></div></section>
     <HomeExhibition/>
-    <HomeCommissions/>
-    <StudioPlaylist/>
   </div>;
 }
 export function Collections() { return <section className="section page"><PageMeta title="Collections" description="Explore the collections of Vudi Phothisuk Art."/><p className="eyebrow">The portfolio</p><h1>Collections</h1><CollectionLinks/></section>; }
