@@ -23,7 +23,7 @@ const printIntroductions: Readonly<Partial<Record<string, string>>> = {
   'a-forest-forgotten': 'A fine-art photographic reproduction of Vudi Phothisuk’s original painting, inspired by rainforest conservation and centered on a towering tree glimpsed at close range.',
 };
 function PrintCraft({ product = false }: { product?: boolean }) {
-  return <section className="studio-editorial">
+  return <section className={product ? "studio-editorial" : "studio-editorial studio-listing-craft"}>
     <h2>Crafted for your space.</h2>
     <p>Printed on {studioEditionTerms.paper} to beautifully capture the colors and intricate details of the original artwork.</p>
     <p>{studioEditionTerms.delivery}</p>
@@ -45,7 +45,7 @@ function ArtAtScale() {
 }
 export function StudioListing() {
   const access = useStudioCheckout(false);
-  return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art">Available Art</Link><Link to="/collections/forest-and-flowers">Forest &amp; Flowers</Link></nav><p className="eyebrow">Forest &amp; Flowers</p><h1>Studio Editions</h1><PrintCraft/>{access?.cart && <><ConsolidatedShipping/><StudioCart/></>}<StudioEditions title="Shop individual Studio Prints" listingLink={false}/><ArtAtScale/></section>;
+  return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art">Available Art</Link><Link to="/collections/forest-and-flowers">Forest &amp; Flowers</Link></nav><p className="eyebrow">Forest &amp; Flowers</p><h1>Studio Editions</h1><PrintCraft/>{access?.cart && <><ConsolidatedShipping/><StudioCart/></>}<StudioEditions title="Shop individual Studio Prints" listingLink={false} showStatus={false}/><ArtAtScale/></section>;
 }
 export function StudioProduct() {
   const { productSlug } = useParams();

@@ -56,6 +56,7 @@
 .studio-store .studio-original-link { display:inline-flex; align-items:center; padding:.45rem 0; margin-bottom:.35rem; }
 .studio-reproduction { max-width:55ch; margin:0 0 .85rem; font-size:.9rem; line-height:1.65; }
 .studio-product-copy .studio-editorial { border-top:1px solid #cdd3c8; padding-top:.85rem; }
+.studio-listing-craft { max-width: none; }
 .studio-product-copy .studio-editorial p { font-size:.9rem; }
 .studio-primary-action, .studio-checkout button[type="submit"] {
   display:inline-flex; min-height:46px; align-items:center; justify-content:center;
