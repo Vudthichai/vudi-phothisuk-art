@@ -13,12 +13,29 @@ import { StudioEditions } from './StudioEditions';
 import { studioArtwork, studioBase, studioEditionFor, studioEditionTerms, studioPrice, studioSizes } from './editions';
 import { StudioCheckout, useStudioCheckout } from './StudioCheckout';
 import './StudioStore.css';
+function PrintCraft() {
+  return <section className="studio-editorial">
+    <h2>Crafted for your space.</h2>
+    <p>Each Studio Print is produced on premium 240gsm lustre photographic paper, bringing to life the rich colors, delicate textures and intricate details of the original artwork.</p>
+    <p>Each print arrives unframed, ready for a frame of your choosing.</p>
+  </section>;
+}
 function ConsolidatedShipping() {
-  return <p><strong>More art. Same shipping.</strong><br/>Enjoy $12.85 flat-rate standard shipping on eligible U.S. Studio Print orders of up to 10 prints. Mix and match your favorite artworks and sizes.</p>;
+  return <section className="studio-editorial">
+    <h2>More art. Same shipping.</h2>
+    <p>Build a collection uniquely yours. Mix and match your favorite artworks and sizes with $12.85 flat-rate shipping on qualifying orders of up to 10 prints within the contiguous United States.</p>
+  </section>;
+}
+function ArtAtScale() {
+  return <section className="studio-editorial" id="studio-volume-orders">
+    <h2>Art at scale.</h2>
+    <p>For interior designers, hospitality spaces, corporate environments and larger collections, please inquire about volume pricing and custom orders.</p>
+    <a className="text-link" href="mailto:vudiphothisukart@gmail.com?subject=Studio%20Print%20volume%20inquiry">Inquire about volume orders</a>
+  </section>;
 }
 export function StudioListing() {
   const access = useStudioCheckout(false);
-  return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art">Available Art</Link><Link to="/collections/forest-and-flowers">Forest &amp; Flowers</Link></nav><p className="eyebrow">Forest &amp; Flowers</p><h1>Studio Editions</h1>{access?.cart && <><ConsolidatedShipping/><StudioCart/></>}<StudioEditions title="Shop individual Studio Prints" listingLink={false}/></section>;
+  return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art">Available Art</Link><Link to="/collections/forest-and-flowers">Forest &amp; Flowers</Link></nav><p className="eyebrow">Forest &amp; Flowers</p><h1>Studio Editions</h1><PrintCraft/>{access?.cart && <><ConsolidatedShipping/><StudioCart/></>}<StudioEditions title="Shop individual Studio Prints" listingLink={false}/><ArtAtScale/></section>;
 }
 export function StudioProduct() {
   const { productSlug } = useParams();
@@ -73,7 +90,8 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
           <p role="status">{added}</p>
         </>}
         {checkoutAvailable && !access.cart && <StudioCheckout artwork={edition.artworkId} title={artwork.title} size={selected} invite={access.invite}/>}
-        <section className="studio-product-description"><h2>Crafted for your space.</h2><p>Each Studio Print is produced on premium 240gsm lustre photographic paper. The refined lustre finish brings out the colors and intricate details of the original artwork.</p><p>Each print arrives unframed, ready for a frame of your choosing.</p></section>
+        <PrintCraft/>
+        <ArtAtScale/>
         <section className="studio-product-description" aria-labelledby="studio-description-title"><h2 id="studio-description-title">About the original painting</h2>{artwork.description.slice(0,2).map(paragraph => <p key={paragraph}><JunglekeepersText text={paragraph}/></p>)}<p>A fine-art reproduction of the original mixed-media painting.</p></section>
         <StudioGiving edition={edition}/>
         <Link className="text-link" to={`/collections/forest-and-flowers/${artwork.slug}/`}>View the original artwork</Link>

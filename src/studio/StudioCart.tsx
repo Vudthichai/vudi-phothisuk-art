@@ -62,11 +62,11 @@ export function StudioCart() {
         <summary>Returns policy</summary>
         <p>All Studio Prints are made to order. All sales are final. Returns or exchanges for change of mind are not accepted. If your print arrives damaged, defective, or incorrect, please contact us within 14 days of delivery so we can arrange an appropriate resolution. This policy does not limit your applicable consumer rights.</p>
       </details>
-      {count > catalog.consumerCartMaxPrints && <p role="status">For more than {catalog.consumerCartMaxPrints} prints, request a bulk quote below.</p>}
+      {count > catalog.consumerCartMaxPrints && <p role="status">For more than {catalog.consumerCartMaxPrints} prints, request a bulk quote.</p>}
       {count <= catalog.consumerCartMaxPrints && <StudioCheckout key={JSON.stringify(lines)} artwork="studio-cart" title="Studio Print cart"
         size={studioSizes[0]} cart={lines}/>}
     </> : <p>Your cart is empty. Choose a print and size below.</p>}
     <p><a className="text-link" href="#studio-editions">Continue shopping</a></p>
-    <p><a className="text-link" href="mailto:vudiphothisukart@gmail.com?subject=Studio%20Print%20bulk%20order">Request a bulk quote</a></p>
+    <p><a className="text-link" href="#studio-volume-orders">Request a bulk quote</a></p>
   </section>;
 }

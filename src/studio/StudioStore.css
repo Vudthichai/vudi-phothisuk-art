@@ -85,3 +85,9 @@
 @media (max-width: 560px) {
   .studio-cart li { grid-template-columns: 1fr auto; }
 }
+
+.studio-editorial { color: #12351d; max-width: 56ch; margin-block: clamp(1rem, 3vw, 1.75rem); }
+.studio-editorial h2 { font: 400 clamp(1.5rem, 3vw, 2rem)/1.2 'Bodoni Moda', Georgia, serif; margin-bottom: .45rem; }
+.studio-editorial p { margin-bottom: .45rem; }
+.studio-editorial .text-link { display: inline-flex; align-items: center; min-height: 44px; }
+#studio-volume-orders { scroll-margin-top: 1.5rem; }
