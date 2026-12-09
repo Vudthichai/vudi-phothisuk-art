@@ -74,3 +74,14 @@
 .studio-quote div { display: flex; justify-content: space-between; gap: 0.75rem; }
 .studio-quote dd { margin: 0; }
 .studio-quote div:last-child { font-weight: 600; }
+
+.studio-cart { color: #12351d; margin-block: 2rem; scroll-margin-top: 1rem; }
+.studio-cart > ul { padding: 0; list-style: none; }
+.studio-cart li { display: grid; grid-template-columns: minmax(0,1fr) auto auto auto; align-items: center;
+  gap: .75rem; border-bottom: 1px solid #cdd3c8; padding-block: .75rem; }
+.studio-cart li input { width: 5.25rem; min-height: 44px; }
+.studio-cart li button { min-height: 44px; color: inherit; background: transparent; border: 0; cursor: pointer; }
+.studio-cart .studio-checkout { max-width: 36rem; }
+@media (max-width: 560px) {
+  .studio-cart li { grid-template-columns: 1fr auto; }
+}

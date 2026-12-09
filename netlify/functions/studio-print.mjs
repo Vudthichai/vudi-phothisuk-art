@@ -103,7 +103,7 @@ export function createHandler({ env = process.env, launchPolicy = policy, openSt
       if (action === 'status' && request.method === 'GET') {
         const service = studioService(config, openStore(config), providers(config, fetcher, reportProvider), artworkStore);
         const checkout = await service.enabled();
-        return reply({ mode: config.mode, checkout, maxQuantity: config.maxQuantity,
+        return reply({ mode: config.mode, checkout, maxQuantity: config.maxQuantity, ...(checkout && config.cartEnabled && { cart: true }),
           ...(checkout && await service.bundlesEnabled() && { bundles: true }) });
       }
       if (request.method !== 'POST' || !['review', 'checkout', 'webhook', 'admin'].includes(action)) {

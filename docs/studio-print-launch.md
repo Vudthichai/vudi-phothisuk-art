@@ -277,3 +277,15 @@ The cents above are examples. Use the actual settled amounts and verify the
 order has no refund or dispute before recording. Reconcile later adjustments
 against the statements and donation ledger manually. Do not remit based on
 the projected amount or a draft supplier total.
+
+## Multi-print cart readiness
+
+The cart is opt-in with `STUDIO_CART_ENABLED=true` in Netlify production Functions. Leave the variable unset until authenticated supplier quotes and an end-to-end Square test are reviewed and activation is authorized. The existing single-print flow and previously issued links remain available independently. Leave the separate bundle gate off.
+
+Run `python3 scripts/quote-studio-bundles.py --volume` in a trusted interactive terminal. It prompts privately for a Prodigi live key and sends only read-only Standard quote requests. Check the quantity returned for each SKU and the shipment count, carrier, and lab. Repeated same-size lines model distinct artwork items without sending artwork. An HTTP rejection or a changed shipping rate at one sampled quantity alone does not establish a provider limit.
+
+The cart charges $12.85 once only when Prodigi confirms the exact print lines in one domestic Standard shipment from `prodigi_us` at that rate. Unexpected quotes, quantities above the implementation's 10,000-print validation ceiling, and unquotable carts go to bulk inquiry. The 10,000 ceiling bounds inputs and is not a verified provider limit. The cart has no fixed $150 customer or $35 supplier cap. Its projected landed allowance is the verified unit production cost times quantity, plus the single shipping charge, plus a 10% supplier tax reserve. Review that reserve against actual landed costs before activating. The promotion floor applies per print on each artwork and size line, and the existing exception is restricted to eligible captures. Customer sales tax is excluded from revenue.
+
+An operator prepares a paid cart with the existing authenticated `prepare-dashboard` action. Include `confirm: "prepare-dashboard-fulfillment"`, `confirmFunds: "verified-available-funds"`, and `availableFundsCents` verified independently. Verify the draft in Prodigi before manual submission. After shipping or completion, use `reconcile-cart` with `confirm: "reconcile-settled-cart"`, `settledSquareFeeCents`, `finalSupplierInvoiceCents`, and `actualLineCosts` in the saved cart line order (artwork ID and then size), as integer cents. Include all landed supplier charges in the invoice total. Shared costs and the settled processing fee are allocated deterministically and donations are recalculated on realized contribution.
+
+The product page describes the confirmed 240gsm lustre stock and unframed presentation. Confirm these SKUs' ink set, printing method and rolled packaging by destination and package size before adding those claims.

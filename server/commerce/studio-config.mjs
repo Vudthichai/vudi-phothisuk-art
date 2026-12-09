@@ -109,6 +109,7 @@ export function studioConfig(env, deployContext, policy, { preflight = false } =
     artworkKey: derive('artwork signatures'), dataKey: derive('recipient encryption'),
     testInvite: createHmac('sha256', derive('test invites')).update(`${merchantId}:${policy.testRun}`).digest('hex'),
     testRun: policy.testRun, variants: catalog.variants, destinations,
+    cartEnabled: env.STUDIO_CART_ENABLED === 'true' && mode === 'live' && destinationQuotes,
     bundlesEnabled: env.STUDIO_BUNDLES_ENABLED === 'true',
     destinationQuotes, retailCollectionStates: policy.retailCollectionStates, standardShippingCents: policy.standardShippingCents,
     productionCostCents: policy.productionCostCents, individualSupplierAllowances: policy.individualSupplierAllowances,
@@ -126,6 +127,25 @@ function field(value, length, optional = false) {
 }
 
 export function selection(input, config) {
+  if (input.cart !== undefined) {
+    if (!Array.isArray(input.cart) || input.cart.length < 1 || input.cart.length > 10 || !config.destinationQuotes || config.mode !== 'live') {
+      throw new StudioError(400, 'Choose available prints before checking out.');
+    }
+    const cartLines = input.cart.map(line => {
+      if (!line || typeof line.artwork !== 'string' || !Object.hasOwn(catalog.artworks, line.artwork) || !integer(line.quantity, 1, 10000)) {
+        throw new StudioError(400, 'Choose available prints or contact us for a bulk quote.');
+      }
+      const { artwork, size, unitCents, sku, file } = selection({ ...input, cart: undefined, artwork: line.artwork, size: line.size, quantity: 1 }, config);
+      return { artwork, size, quantity: line.quantity, unitCents, sku, file };
+    }).sort((a, b) => (a.artwork + a.size).localeCompare(b.artwork + b.size));
+    if (new Set(cartLines.map(line => line.artwork + ':' + line.size)).size !== cartLines.length ||
+        cartLines.reduce((sum, line) => sum + line.quantity, 0) > 10000) {
+      throw new StudioError(400, 'Review the cart quantities or contact us for a bulk quote.');
+    }
+    const first = selection({ ...input, cart: undefined, ...cartLines[0], quantity: 1 }, config);
+    return { ...first, artwork: 'studio-cart', sku: undefined, file: undefined, size: 'mixed', quantity: 1,
+      unitCents: cartLines.reduce((sum, line) => sum + line.unitCents * line.quantity, 0), cartLines };
+  }
   const { artwork, size, quantity, country, attemptId } = input;
   const bundle = artwork === 'complete-studio-collection';
   if (typeof artwork !== 'string' || typeof size !== 'string' ||
@@ -189,7 +209,7 @@ export function fulfillmentDetails(record, config) {
   const recipient = decryptRecipient(record, config);
   const addr = recipient.address;
   const resolved = selection({
-    artwork: record.artwork, size: record.size, quantity: record.quantity, attemptId: record.attemptId,
+    artwork: record.artwork, size: record.size, quantity: record.quantity, attemptId: record.attemptId, cart: record.cart,
     name: recipient.name, email: recipient.email, country: addr.countryCode, line1: addr.line1,
     line2: addr.line2, city: addr.townOrCity, state: addr.stateOrCounty, zip: addr.postalOrZipCode,
   }, config);
@@ -205,6 +225,10 @@ export function fileIdentity(value) {
 }
 
 export function selectionFileIdentity(selected) {
+  if (selected.cartLines) {
+    return createHash('sha256').update(JSON.stringify(selected.cartLines.map(({ artwork, size, quantity, file }) =>
+      [artwork, size, quantity, fileIdentity(file)]))).digest('hex');
+  }
   return selected.bundleFiles
     ? createHash('sha256').update(JSON.stringify(selected.bundleFiles.map(({ artwork, file }) =>
       [artwork, fileIdentity(file)]))).digest('hex')

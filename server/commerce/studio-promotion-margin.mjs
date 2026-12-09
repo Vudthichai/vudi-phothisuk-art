@@ -7,10 +7,10 @@ export const promotionEnd = Date.parse('2027-01-01T00:00:00-05:00');
 
 const cents = value => Number.isSafeInteger(value) && value >= 0 && value <= 1000000;
 
-export function contribution({ artwork, revenueCents, feeCents, landedCents }) {
+export function contribution({ artwork, revenueCents, feeCents, landedCents }, maxCents = 1000000) {
   const donationPercent = Object.hasOwn(rates, artwork) ? rates[artwork] : undefined;
   if (!Number.isInteger(donationPercent) || donationPercent < 0 || donationPercent > 100 ||
-      ![revenueCents, feeCents, landedCents].every(cents) || landedCents === 0) return null;
+      ![revenueCents, feeCents, landedCents].every(value => Number.isSafeInteger(value) && value >= 0 && value <= maxCents) || landedCents === 0) return null;
   const beforeDonationCents = revenueCents - feeCents - landedCents;
   const donationCents = Math.floor((Math.max(0, beforeDonationCents) * donationPercent + 99) / 100);
   return { revenueCents, feeCents, landedCents, donationPercent, beforeDonationCents,
