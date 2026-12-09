@@ -1,5 +1,5 @@
 import { forestCollection } from '../forest/collection';
-import type { ForestImage } from '../forest/types';
+import type { ForestCollectionData, ForestImage } from '../forest/types';
 import { studioContributions, type ContributionIntention } from './contributions';
 import catalog from '../../server/commerce/studio-catalog.json';
 import printPhotographs from './print-photographs.json';
@@ -12,24 +12,34 @@ export const studioSizes: readonly StudioSize[] = [
 
 /** Presentation only. No provider products, checkout URLs, stock promises or payment hooks. */
 export const studioEditionTerms = {
-  label: 'Studio Edition — Fine Art Print',
+  label: 'Studio Print',
+  paper: 'premium 240gsm lustre photographic paper',
+  printSpecification: 'Unsigned, open-edition print.',
+  framingDisclosure: 'Room view and framing are illustrative.',
+  delivery: 'Made to order and delivered unframed, ready for a frame of your choosing.',
+  shopLabel: 'Shop Studio Prints',
   priceCents: studioSizes[0].priceCents,
   currency: 'USD',
   status: 'Made to order',
-  ordering: 'Made to order. Select a size to check current online ordering availability.',
   description: 'Unsigned, open-edition reproduction',
 } as const;
+type StudioPrintCollection = Pick<ForestCollectionData, 'title' | 'artworks'> & { path: string };
+const forestPrintCollection: StudioPrintCollection = {
+  title: forestCollection.title, artworks: forestCollection.artworks, path: '/collections/forest-and-flowers/',
+};
+
 export type StudioEdition = {
   id: string;
   artworkId: string;
+  collection: StudioPrintCollection;
   contribution?: ContributionIntention;
 };
 export const studioEditions: readonly StudioEdition[] = [
-  { id: 'studio-mother-nature', artworkId: 'mother-nature' },
-  { id: 'studio-ethereal-bloom', artworkId: 'ethereal-bloom' },
-  { id: 'studio-tiger-lily', artworkId: 'tiger-lily' },
-  { id: 'studio-75-leaves', artworkId: '75-leaves', contribution: studioContributions['75-leaves'] },
-  { id: 'studio-a-forest-forgotten', artworkId: 'a-forest-forgotten', contribution: studioContributions['a-forest-forgotten'] },
+  { id: 'studio-mother-nature', artworkId: 'mother-nature', collection: forestPrintCollection },
+  { id: 'studio-ethereal-bloom', artworkId: 'ethereal-bloom', collection: forestPrintCollection },
+  { id: 'studio-tiger-lily', artworkId: 'tiger-lily', collection: forestPrintCollection },
+  { id: 'studio-75-leaves', artworkId: '75-leaves', collection: forestPrintCollection, contribution: studioContributions['75-leaves'] },
+  { id: 'studio-a-forest-forgotten', artworkId: 'a-forest-forgotten', collection: forestPrintCollection, contribution: studioContributions['a-forest-forgotten'] },
 ];
 const bundleEditions = catalog.bundleArtworkIds.map(artworkId => {
   const edition = studioEditions.find(item => item.artworkId === artworkId);
@@ -62,7 +72,7 @@ export const studioCollectionBundle = {
   status: 'Coming Soon',
 } as const;
 export function studioArtwork(edition: StudioEdition) {
-  const artwork = forestCollection.artworks.find(art => art.id === edition.artworkId);
+  const artwork = edition.collection.artworks.find(art => art.id === edition.artworkId);
   if (!artwork) throw new Error(`Missing Studio Edition source artwork: ${edition.artworkId}`);
   return artwork;
 }
@@ -72,7 +82,7 @@ export function studioPrice(cents: number) {
 }
 
 /** Artist-supplied print designs only; never fall back to original painting photos. */
-export function studioPrintImage(edition: StudioEdition): ForestImage {
+export function studioPrintImage(edition: Pick<StudioEdition, 'artworkId'>): ForestImage {
   const photograph = printPhotographs[edition.artworkId as keyof typeof printPhotographs];
   if (!photograph) throw new Error(`Missing approved Studio print photograph: ${edition.artworkId}`);
   return { ...photograph, role: 'full' };
@@ -80,3 +90,6 @@ export function studioPrintImage(edition: StudioEdition): ForestImage {
 
 export const studioBase = '/studio-editions';
 export const studioProductPath = (edition: StudioEdition) => `${studioBase}/${edition.artworkId}/`;
+
+export const studioOriginalPath = (edition: StudioEdition) => edition.collection.path + studioArtwork(edition).slug + '/';
+export const studioPrintShopLabel = (title: string) => `Shop ${title} ${studioEditionTerms.label}`;

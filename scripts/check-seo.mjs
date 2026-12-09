@@ -129,7 +129,7 @@ test('all five Studio Print pages publish ten priced variants without claiming l
       assert.equal(variant.width.unitCode, 'INH');
       assert.equal(variant.height.unitCode, 'INH');
       assert.deepEqual(variant.isVariantOf, { '@id': group['@id'] });
-      assert.deepEqual(variant.offers, { '@type': 'Offer', url, price, priceCurrency: 'USD', description: 'Made to order. Select a size to check current online ordering availability.' });
+      assert.deepEqual(variant.offers, { '@type': 'Offer', url, price, priceCurrency: 'USD', description: 'Made to order.' });
       assert(new URL(variant.image).pathname.startsWith('/studio-editions/'));
     }
   }
@@ -139,8 +139,7 @@ test('initial collection pages separate individual shopping links from coming-so
   for (const path of ['/studio-editions/', '/available-art/', '/collections/forest-and-flowers/']) {
     const doc = await documentFor({ path });
     const section = doc.querySelector('.studio-editions');
-    if (path === '/studio-editions/') assert.doesNotMatch(section.textContent, /Choose a print and size to check current ordering availability/);
-    else assert.match(section.textContent, /Individual Studio Prints are offered online and made to order/);
+    assert.doesNotMatch(section.textContent, /Choose a print and size to check current ordering availability|Individual Studio Prints are offered online/);
     const links = [...section.querySelectorAll('.studio-shop-link')];
     assert.equal(links.length, 5);
     for (const link of links) {

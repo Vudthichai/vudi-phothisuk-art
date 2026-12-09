@@ -11,7 +11,7 @@ import { FullscreenArtworkViewer } from '../forest/FullscreenArtworkViewer';
 import { studioGallery } from './gallery';
 import { ExploreStudioCollection } from './ExploreStudioCollection';
 import { StudioEditions } from './StudioEditions';
-import { studioArtwork, studioBase, studioEditionFor, studioPrice, studioSizes } from './editions';
+import { studioArtwork, studioBase, studioEditionFor, studioEditionTerms, studioOriginalPath, studioPrice, studioSizes } from './editions';
 import { StudioCheckout, useStudioCheckout } from './StudioCheckout';
 import './StudioStore.css';
 
@@ -25,9 +25,9 @@ const printIntroductions: Readonly<Partial<Record<string, string>>> = {
 function PrintCraft({ product = false }: { product?: boolean }) {
   return <section className="studio-editorial">
     <h2>Crafted for your space.</h2>
-    <p>Printed on premium 240gsm lustre photographic paper to beautifully capture the colors and intricate details of the original artwork.</p>
-    <p>Made to order and delivered unframed, ready for a frame of your choosing.</p>
-    {product && <p className="studio-print-spec">Unsigned, open-edition print.</p>}
+    <p>Printed on {studioEditionTerms.paper} to beautifully capture the colors and intricate details of the original artwork.</p>
+    <p>{studioEditionTerms.delivery}</p>
+    {product && <p className="studio-print-spec">{studioEditionTerms.printSpecification}</p>}
   </section>;
 }
 function ConsolidatedShipping() {
@@ -100,7 +100,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
     <nav className="studio-breadcrumbs" aria-label="Studio navigation">
       <Link to={studioBase + '/'}>Studio Editions</Link>
       <Link to="/available-art">Available Art</Link>
-      <Link to="/collections/forest-and-flowers">Forest &amp; Flowers</Link>
+      <Link to={edition.collection.path}>{edition.collection.title}</Link>
     </nav>
     <div className="studio-product-layout">
       <div className="studio-product-gallery">
@@ -117,12 +117,12 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
             <ForestPhotograph image={{...view.image,alt:''}} sizes="100px"/><span>{view.label}</span>
           </button>)}
         </div>}
-        {views[viewIndex].kind === 'reference' && <p className="studio-framing-note">Room view and framing are illustrative.</p>}
+        {views[viewIndex].kind === 'reference' && <p className="studio-framing-note">{studioEditionTerms.framingDisclosure}</p>}
       </div>
       <div className="studio-product-copy">
         <h1>{artwork.title}</h1>
-        <p className="studio-product-designation">Studio Print · Forest &amp; Flowers</p>
-        <Link className="text-link studio-original-link" to={`/collections/forest-and-flowers/${artwork.slug}/`}>View the original painting</Link>
+        <p className="studio-product-designation">{studioEditionTerms.label} · {edition.collection.title}</p>
+        <Link className="text-link studio-original-link" to={studioOriginalPath(edition)}>View the original painting</Link>
         <p className="studio-product-price" aria-live="polite"><strong>{studioPrice(selected.priceCents)}</strong></p>
         <p className="studio-product-intro">{introduction}</p>
         <StudioGivingSummary edition={edition}/>

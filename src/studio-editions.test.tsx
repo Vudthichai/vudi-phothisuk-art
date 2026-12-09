@@ -28,7 +28,7 @@ it('limits individual panels to eligible art and preserves gifted originals as N
   for (const edition of studioEditions) {
     const artwork = studioArtwork(edition);
     const view = render(<MemoryRouter><ArtworkStudioEdition artworkId={artwork.id}/></MemoryRouter>);
-    expect(screen.getByRole('heading',{name:`${artwork.title} — Studio Edition`})).toBeTruthy();
+    expect(screen.getByRole('heading',{name:`${artwork.title} — Studio Print`})).toBeTruthy();
     if (['tiger-lily','75-leaves'].includes(artwork.id)) {
       expect(artwork.availability).toBe('not-for-sale');
     }
@@ -44,5 +44,5 @@ it('uses confirmed giving metadata while keeping unapproved print imagery unavai
   expect(document.querySelectorAll('.studio-card-giving')).toHaveLength(2);
   expect(studioEditions.find(e => e.artworkId === '75-leaves')?.contribution).toMatchObject({percentOfProfit:75,beneficiary:null,status:'artist-confirmed'});
   expect(studioEditions.find(e => e.artworkId === 'a-forest-forgotten')?.contribution).toMatchObject({percentOfProfit:20,beneficiary:'Junglekeepers',status:'artist-confirmed'});
-  expect(() => studioPrintImage({id:'missing',artworkId:'unapproved'})).toThrow('Missing approved Studio print photograph');
+  expect(() => studioPrintImage({artworkId:'unapproved'})).toThrow('Missing approved Studio print photograph');
 });

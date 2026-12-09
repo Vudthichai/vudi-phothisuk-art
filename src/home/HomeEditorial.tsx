@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ForestPhotograph } from '../forest/ForestPhotograph';
 import type { ForestImage } from '../forest/types';
-import { studioArtwork, studioBase, studioEditionFor, studioPrintImage, studioPrice, studioProductPath, studioSizes } from '../studio/editions';
+import { studioArtwork, studioBase, studioEditionFor, studioEditionTerms, studioPrintImage, studioPrintShopLabel, studioPrice, studioProductPath, studioSizes } from '../studio/editions';
 import { studioPrimaryImage } from '../studio/gallery';
 import exhibitionPhotographs from './exhibition-photographs.json';
 import './HomeEditorial.css';
@@ -19,10 +19,10 @@ export function HomeStudioEditions() {
   const featured=studioEditionFor('mother-nature')!;
   return <section className="home-editorial home-studio" aria-labelledby="home-studio-title">
     <Link className="home-studio-room" to={studioBase+'/'} aria-label="Explore Studio Editions in a space"><ForestPhotograph image={studioPrimaryImage(featured)} sizes="(max-width:700px) 92vw, 46vw"/></Link>
-    <div className="home-editorial-copy"><p className="eyebrow">Forest &amp; Flowers · Studio Editions</p><h2 id="home-studio-title">Bring a little nature home.</h2><p>Fine-art reproductions of the original mixed-media paintings. Find a little of the forest for your own space.</p><dl className="home-studio-prices">{studioSizes.map(size=><div key={size.id}><dt>{size.label}</dt><dd>{studioPrice(size.priceCents)}</dd></div>)}</dl><Link className="button-link" to={studioBase+'/'}>Explore Studio Editions <span aria-hidden="true">→</span></Link><p className="home-studio-note">Prints are sold unframed. Framing shown for inspiration.</p></div>
+    <div className="home-editorial-copy"><p className="eyebrow">Forest &amp; Flowers · Studio Editions</p><h2 id="home-studio-title">Bring a little nature home.</h2><p>Fine-art photographic reproductions of the original paintings.</p><dl className="home-studio-prices">{studioSizes.map(size=><div key={size.id}><dt>{size.label}</dt><dd>{studioPrice(size.priceCents)}</dd></div>)}</dl><Link className="button-link" to={studioBase+'/'}>{studioEditionTerms.shopLabel} <span aria-hidden="true">→</span></Link><p className="home-studio-note">{studioEditionTerms.delivery} {studioEditionTerms.framingDisclosure}</p></div>
     <div className="home-studio-details" aria-label="Featured Studio Prints">{['mother-nature','ethereal-bloom','tiger-lily','75-leaves','a-forest-forgotten'].map(id=>{
       const edition=studioEditionFor(id)!,artwork=studioArtwork(edition);
-      return <Link key={id} to={studioProductPath(edition)} aria-label={`Explore ${artwork.title} Studio Print`}><ForestPhotograph image={studioPrintImage(edition)} sizes="(max-width:1000px) 27vw, 16vw"/><span>{artwork.title}</span><small>Studio Print</small></Link>;
+      return <Link key={id} to={studioProductPath(edition)} aria-label={studioPrintShopLabel(artwork.title)}><ForestPhotograph image={studioPrintImage(edition)} sizes="(max-width:1000px) 27vw, 16vw"/><span>{artwork.title}</span><small>{studioEditionTerms.label}</small></Link>;
     })}</div>
   </section>;
 }
