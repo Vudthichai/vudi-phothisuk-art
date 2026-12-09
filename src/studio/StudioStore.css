@@ -52,6 +52,7 @@
 .studio-product-actions { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; margin-top:.9rem; }
 .studio-cart-feedback { flex-basis:100%; font-size:.85rem; }
 .studio-cart-feedback:empty { display:none; }
+.studio-cart-feedback a { text-decoration:underline; text-underline-offset:.2em; }
 .studio-store .studio-original-link { display:inline-flex; align-items:center; padding:.45rem 0; margin-bottom:.35rem; }
 .studio-reproduction { max-width:55ch; margin:0 0 .85rem; font-size:.9rem; line-height:1.65; }
 .studio-product-copy .studio-editorial { border-top:1px solid #cdd3c8; padding-top:.85rem; }
@@ -62,6 +63,7 @@
   cursor:pointer; font:inherit; text-align:center;
 }
 .studio-primary-action:hover, .studio-checkout button[type="submit"]:hover { background:#244c31; }
+.studio-primary-action:disabled { opacity:.65; cursor:default; }
 .studio-checkout button[type="submit"]:disabled { opacity:.65; cursor:wait; }
 .studio-product-order { max-width:38rem; margin:clamp(1.25rem,4vw,3rem) auto; scroll-margin-top:1rem; }
 .studio-product-editorial {

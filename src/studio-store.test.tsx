@@ -29,7 +29,7 @@ it('serves all five distinct product pages with confirmed size pricing and no ch
     expect(screen.getByText('Studio Print · Forest & Flowers')).toBeTruthy();
     studioArtwork(edition).description.forEach(p=>expect([...document.querySelectorAll('.studio-product-intro, .studio-product-story p')].some(node=>node.textContent===p)).toBe(true));
     const reproduction = screen.getByText(/fine-art photographic reproduction/);
-    expect(reproduction.textContent).toContain('mixed-media acrylic with organic plaster on canvas');
+    expect(reproduction.textContent).toContain('reproduction on paper. Vudi Phothisuk created the original painting using mixed-media acrylic with organic plaster on canvas.');
     expect(screen.getByRole('button', { name: 'Clean Print View' })).toBeTruthy();
     expect(view.container.querySelector('.studio-original-link')?.previousElementSibling?.className).toBe('studio-product-designation');
     expect(document.querySelector('.studio-returns-policy[open]')).toBeNull();
@@ -99,6 +99,32 @@ it('reviews a promotional code and shows the full discounted breakdown', async (
     fireEvent.change(screen.getByLabelText('Promotional code'), { target: { value: '' } });
     expect(screen.queryByRole('button', { name: 'Continue to Square' })).toBeNull();
   } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('caps Add to cart at ten prints across artworks and sizes with a bulk inquiry link', async () => {
+  const key = 'studio-print-cart-v1';
+  localStorage.setItem(key, JSON.stringify([
+    { artwork: 'ethereal-bloom', size: '9x12', quantity: 5 },
+    { artwork: 'mother-nature', size: '12x16', quantity: 4 },
+  ]));
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ mode: 'live', checkout: true, cart: true })));
+  try {
+    render(<MemoryRouter initialEntries={['/studio-editions/mother-nature/']}>
+      <Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes>
+    </MemoryRouter>);
+    const add = await screen.findByRole<HTMLButtonElement>('button', { name: 'Add to cart' });
+    expect(add.disabled).toBe(false);
+    fireEvent.click(add);
+    expect(add.disabled).toBe(true);
+    expect(screen.getByRole('link', { name: 'View cart (10)' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Inquire about a larger order' }).getAttribute('href')).toBe('#studio-volume-orders');
+    fireEvent.click(add);
+    const lines = JSON.parse(localStorage.getItem(key)!);
+    expect(lines.map((line: { quantity: number }) => line.quantity)).toEqual([5, 4, 1]);
+  } finally {
+    localStorage.removeItem(key);
     vi.unstubAllGlobals();
   }
 });

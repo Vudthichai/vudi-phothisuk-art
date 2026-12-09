@@ -24,12 +24,17 @@ export function useStudioCart() {
     window.addEventListener('storage', restore);
     return () => window.removeEventListener('storage', restore);
   }, []);
-  function setQuantity(artwork: string, size: string, quantity: number) {
+  function setQuantity(artwork: string, size: string, quantity: number, enforceConsumerLimit = false) {
     const current = readCart();
     const updated = current.filter(line => line.artwork !== artwork || line.size !== size);
     if (quantity > 0) updated.push({ artwork, size, quantity });
+    if (enforceConsumerLimit && updated.reduce((total, line) => total + line.quantity, 0) > catalog.consumerCartMaxPrints) {
+      setLines(current);
+      return false;
+    }
     setLines(updated);
     try { localStorage.setItem(storageKey, JSON.stringify(updated)); } catch { /* storage may be unavailable */ }
+    return true;
   }
   return { lines, setQuantity };
 }

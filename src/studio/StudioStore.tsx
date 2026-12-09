@@ -1,3 +1,4 @@
+import catalog from '../../server/commerce/studio-catalog.json';
 import { StudioCart, useStudioCart } from './StudioCart';
 import { trackPrint } from '../analytics/tracker';
 import { JunglekeepersText } from '../components/JunglekeepersText';
@@ -75,12 +76,15 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
   const cartAvailable = checkoutAvailable && access.cart;
   const singleCheckout = checkoutAvailable && !access.cart;
   const [introduction, ...story] = artwork.description;
+  const cartCount = lines.reduce((total, line) => total + line.quantity, 0);
+  const cartAtLimit = cartCount >= catalog.consumerCartMaxPrints;
 
   function addToCart() {
     const count = lines.find(line => line.artwork === edition.artworkId && line.size === size)?.quantity ?? 0;
-    if (count >= 10000) return;
-    setQuantity(edition.artworkId, size, count + 1);
-    setAdded(`Added ${artwork.title} in ${selected.label}.`);
+    if (cartAtLimit) return;
+    if (setQuantity(edition.artworkId, size, count + 1, true)) {
+      setAdded(`Added ${artwork.title} in ${selected.label}.`);
+    }
   }
 
   return <section className="section page studio-store studio-product">
@@ -112,16 +116,19 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
         <Link className="text-link studio-original-link" to={`/collections/forest-and-flowers/${artwork.slug}/`}>View the original painting</Link>
         <p className="studio-product-price" aria-live="polite"><strong>{studioPrice(selected.priceCents)}</strong></p>
         {introduction && <p className="studio-product-intro"><JunglekeepersText text={introduction}/></p>}
-        <p className="studio-reproduction">Unsigned, open-edition fine-art photographic reproduction of Vudi Phothisuk’s original painting{artwork.medium ? ` in ${artwork.medium.charAt(0).toLowerCase() + artwork.medium.slice(1)}` : ''}.</p>
+        <p className="studio-reproduction">Unsigned, open-edition fine-art photographic reproduction on paper. Vudi Phothisuk created the original painting{artwork.medium ? ` using ${artwork.medium.charAt(0).toLowerCase() + artwork.medium.slice(1)}` : ''}.</p>
         <StudioGivingSummary edition={edition}/>
         <SizeOptions size={size} onSizeChange={selectSize}/>
         <div className="studio-product-actions">
           {cartAvailable && <>
-            <button type="button" className="studio-primary-action" onClick={addToCart}>Add to cart</button>
-            <Link className="text-link" to="/studio-editions/#studio-cart">View cart ({lines.reduce((sum, line) => sum + line.quantity, 0)})</Link>
+            <button type="button" className="studio-primary-action" onClick={addToCart}
+              disabled={cartAtLimit} aria-describedby={cartAtLimit ? 'studio-add-limit' : undefined}>Add to cart</button>
+            <Link className="text-link" to="/studio-editions/#studio-cart">View cart ({cartCount})</Link>
           </>}
           {singleCheckout && <a className="studio-primary-action" href="#studio-print-order">Order this print</a>}
-          {cartAvailable && <span className="studio-cart-feedback" role="status">{added}</span>}
+          {cartAvailable && <span className="studio-cart-feedback" role="status">
+            {cartAtLimit ? <span id="studio-add-limit">Your cart has reached the {catalog.consumerCartMaxPrints}-print limit. <a href="#studio-volume-orders">Inquire about a larger order</a>.</span> : added}
+          </span>}
         </div>
         <PrintCraft product/>
         <noscript><p>For ordering assistance, <a className="text-link"
