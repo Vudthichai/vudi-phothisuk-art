@@ -9,10 +9,10 @@ it('switches the single bundle photograph, price and savings with the selection'
  const { container } = render(<MemoryRouter><StudioEditions/></MemoryRouter>);
  const bundle = within(container.querySelector<HTMLElement>('.studio-bundle')!);
  expect(bundle.getAllByRole('img')).toHaveLength(1);
- expect(bundle.getByRole('img').getAttribute('src')).toBe('/studio-editions/bundles/9x12-1280.webp');
+ expect(bundle.getByRole('img').getAttribute('src')).toBe('/studio-editions/bundles/9x12-globe-1280.webp');
  expect(bundle.getByText('Save $45')).toBeTruthy();
  fireEvent.click(bundle.getByRole('radio', { name: '12 × 16 inches' }));
- expect(bundle.getByRole('img').getAttribute('src')).toBe('/studio-editions/bundles/12x16-1280.webp');
+ expect(bundle.getByRole('img').getAttribute('src')).toBe('/studio-editions/bundles/12x16-globe-1280.webp');
  expect(bundle.getByText('Individual retail value $475')).toBeTruthy();
  expect(bundle.getByText('Save $95')).toBeTruthy();
  expect(bundle.queryByText(/coming soon/i)).toBeNull();

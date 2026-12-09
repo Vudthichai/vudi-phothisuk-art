@@ -57,7 +57,7 @@ export const studioCollectionBundle = {
       id: `forest-collection-${size.id}-wall`, role: 'room',
       alt: `Five Forest & Flowers ${size.label} Studio Prints shown in frames above a walnut sideboard.`,
       variants: [{ width: 640, height: 360 }, { width: 1280, height: 720 }].map(({ width, height }) => ({
-        key: String(width), src: `/studio-editions/bundles/${size.id}-${width}.webp`, width, height,
+        key: String(width), src: `/studio-editions/bundles/${size.id}-globe-${width}.webp`, width, height,
       })),
     };
     return {
