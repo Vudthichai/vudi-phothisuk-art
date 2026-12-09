@@ -15,9 +15,12 @@ it('keeps the artist portfolio and commissions without a homepage print feature'
  expect(container.querySelector('a[href^="/studio-editions"]')).toBeNull();
  expect(container.querySelector('img[src^="/studio-editions/"]')).toBeNull();
  expect(screen.getByRole('link',{name:/Explore Forest & Flowers/})).toBeTruthy();
- expect(screen.getByRole('link',{name:'Meet the artist'})).toBeTruthy();
+ expect(screen.queryByText('Behind the work')).toBeNull();
+ expect(screen.queryByRole('link',{name:'Meet the artist'})).toBeNull();
+ expect(screen.queryByRole('link',{name:'Talk with Vudi'})).toBeNull();
+ expect(container.querySelector('.home-artist-introduction')).toBeNull();
  expect(screen.getByRole('link',{name:/Open in Spotify/})).toBeTruthy();
- const commission=screen.getByRole('region',{name:'Something uniquely yours.'});expect(within(commission).getByRole('link',{name:/Start a commission/}).getAttribute('href')).toContain('mailto:vudiphothisukart@gmail.com');expect(container.textContent).not.toContain('FOREST40');expect(container.querySelector('img[src="/brand/msat-floral.png"]')).toBeTruthy();
+ const commission=screen.getByRole('region',{name:'Something uniquely yours.'});expect(within(commission).getByRole('link',{name:/Start a commission/}).getAttribute('href')).toContain('mailto:vudiphothisukart@gmail.com');expect(container.textContent).not.toContain('FOREST40');expect(container.querySelector('img[src="/brand/msat-floral.png"]')).toBeNull();
 });
 it('removes Selected Collections from the homepage while retaining collection access in navigation and Available Art',()=>{
  const home=render(<MemoryRouter><Home/></MemoryRouter>);expect(screen.queryByRole('region',{name:'Selected Collections'})).toBeNull();expect(home.container.querySelector('.home-selected')).toBeNull();home.unmount();
