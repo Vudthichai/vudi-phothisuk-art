@@ -179,6 +179,6 @@ describe('homepage artwork encounter', () => {
     painting.focus();
     await user.keyboard(' ');
     expect(screen.getByAltText(/Mother Nature, complete painting/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Talk with Vudi/ }).getAttribute('href')).toContain('mailto:');
+    expect(screen.getByRole('link', { name: 'Explore Forest & Flowers' }).getAttribute('href')).toBe('/collections/forest-and-flowers');
   });
 });
