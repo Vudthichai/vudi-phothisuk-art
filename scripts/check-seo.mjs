@@ -147,7 +147,7 @@ test('initial collection pages separate individual shopping links from coming-so
       assert(pages.some(page => page.path === new URL(link.href, site).pathname));
       assert.doesNotMatch(link.closest('article').textContent, /coming soon/i);
     }
-    assert.equal(section.querySelectorAll('.studio-bundle .studio-status').length, 2);
+    assert.equal(section.querySelectorAll('.studio-bundle .studio-status').length, 1);
     for (const label of section.querySelectorAll('.studio-bundle .studio-status')) assert.equal(label.textContent, 'Coming Soon');
   }
 });

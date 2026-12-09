@@ -44,28 +44,20 @@
 .studio-giving p { font-size:.9rem;line-height:1.9; }
 
 .studio-bundle { border-top:1px solid #cdd3c8;padding-top:32px;margin-top:50px; }
-.studio-bundle>h3 { font-size:clamp(25px,3vw,34px);font-weight:400;margin-bottom:28px; }
-.studio-bundle-options { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px; }
-.studio-bundle-option h4 { font:400 26px/1.3 var(--gallery-serif,'Bodoni Moda',Georgia,serif);margin:0 0 14px; }
-.studio-bundle-option>p { font-size:.85rem;line-height:1.8; }
-.studio-bundle-retail { margin-bottom:12px; }
-.studio-bundle-option .studio-price { font-size:1.2rem;font-weight:600; }
-.studio-bundle-savings { margin-top:10px; }
-.studio-bundle-gallery { margin:0 0 .85rem; }
+.studio-bundle>h3 { font-size:clamp(25px,3vw,34px);font-weight:400;margin-bottom:1rem; }
+.studio-bundle-display { display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:clamp(1rem,3vw,2.5rem);align-items:start; }
+.studio-bundle-gallery { margin:0; }
 .studio-bundle-gallery img { display:block;width:100%;height:auto; }
-@media(max-width:700px) { .studio-bundle-options { grid-template-columns:1fr;gap:30px; } }
-
-.studio-bundle-artworks {
-  list-style: none;
-  padding: 0;
-  margin: 1.5rem 0;
-  display: grid;
-  gap: clamp(.5rem, 2vw, 1.25rem);
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-.studio-bundle-artworks img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: contain; }
-.studio-bundle-artworks span { display: block; margin-top: .5rem; font-size: .9rem; }
-.studio-bundle .studio-checkout { max-width: 36rem; margin-top: 1rem; }
-@media (max-width: 560px) {
-  .studio-bundle-artworks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
+.studio-bundle-gallery figcaption { font-size:.8rem;line-height:1.5;margin-top:.5rem; }
+.studio-bundle-option p { font-size:.9rem;line-height:1.55; }
+.studio-bundle-sizes { display:flex;flex-wrap:wrap;gap:.5rem;border:0;padding:0;margin:0 0 1rem;min-width:0; }
+.studio-bundle-sizes legend { margin-bottom:.35rem;font-size:.85rem; }
+.studio-bundle-sizes label { display:flex;align-items:center;gap:.35rem;padding:.55rem .65rem;min-height:44px;border:1px solid #a8b4a1;cursor:pointer;font-size:.85rem; }
+.studio-bundle-sizes input { accent-color:#12351d;margin:0; }
+.studio-bundle-sizes label:has(input:checked) { border-color:#12351d;background:#eef0e8; }
+.studio-bundle-retail { margin:0 0 .25rem; }
+.studio-bundle-option .studio-price { font-size:1.25rem;font-weight:600; }
+.studio-bundle-savings { margin:.25rem 0 0; }
+.studio-bundle-option .studio-primary-action { margin-top:.85rem; }
+.studio-bundle .studio-checkout { max-width:36rem;margin-top:1rem; }
+@media(max-width:700px) { .studio-bundle-display { grid-template-columns:minmax(0,1fr); } }
