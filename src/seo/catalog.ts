@@ -2,7 +2,7 @@ import { studioPrimaryImage } from '../studio/gallery';
 import { collections, informationPages } from '../data';
 import { forestCollection } from '../forest/collection';
 import { primaryForestImage } from '../forest/types';
-import { studioCollectionBundle, studioEditions, studioArtwork, studioProductPath, studioBase, studioEditionTerms, studioPrice, studioSizes } from '../studio/editions';
+import { studioCollectionBundle, studioEditions, studioArtwork, studioProductPath, studioOriginalPath, studioBase, studioEditionTerms, studioPrice, studioSizes } from '../studio/editions';
 import previews from '../../scripts/sharing-previews.json';
 import { certificateRecords } from '../coa/records';
 
@@ -71,7 +71,7 @@ for (const edition of studioEditions) {
   const description = `${art.title}, an unsigned, open-edition Studio Print by Vudi Phothisuk. ${studioSizes.map(size => `${size.label} at ${studioPrice(size.priceCents)}`).join(' or ')}. Made to order.`;
   const groupId = url + '#print';
   const brand = { '@type': 'Brand', name: 'Vudi Phothisuk Art' };
-  const source = { '@id': absolute(`/collections/forest-and-flowers/${art.slug}/`) + '#artwork' };
+  const source = { '@id': absolute(studioOriginalPath(edition)) + '#artwork' };
   pages.push(page(path, `${art.title} — Studio Print`, description, {
     images: [image], graph: [{
       '@type': 'ProductGroup', '@id': groupId, productGroupID: edition.artworkId,
@@ -86,7 +86,7 @@ for (const edition of studioEditions) {
         height: { '@type': 'QuantitativeValue', value: size.height, unitCode: 'INH' },
         isVariantOf: { '@id': groupId }, isRelatedTo: source,
         // Offer the published price without asserting that live checkout is open.
-        offers: { '@type': 'Offer', url, price: (size.priceCents / 100).toFixed(2), priceCurrency: 'USD', description: studioEditionTerms.ordering },
+        offers: { '@type': 'Offer', url, price: (size.priceCents / 100).toFixed(2), priceCurrency: 'USD', description: studioEditionTerms.status + '.' },
       })),
     }],
   }));

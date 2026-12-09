@@ -3,11 +3,11 @@
 .studio-breadcrumbs a { padding:10px 0;min-height:44px; }
 .studio-store>.studio-editions { border:0;margin-top:50px;padding-top:0; }
 .studio-store>.studio-editions>.studio-section-intro { display:none; }
-.studio-product-layout { display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:7vw;align-items:start; }
-.studio-product-gallery { min-width:0; }
+.studio-product-layout { display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-areas:"gallery purchase" "story purchase";gap:1.5rem 7vw;align-items:start; }
+.studio-product-gallery { grid-area:gallery; min-width:0; }
 .studio-product-image { display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in; }
 .studio-product-image img { display:block;width:100%;height:auto;max-height:850px;object-fit:contain; }
-.studio-product-copy { min-width:0; }
+.studio-product-copy { grid-area:purchase; min-width:0; }
 .studio-product-copy h1 { font-size:clamp(42px,5vw,68px);line-height:1.12;margin:0 0 .35rem; }
 .studio-product-price { margin:0 0 .7rem;line-height:1.6;color:#12351d; }
 .studio-product-price strong { display:block;font-size:clamp(27.2px,2.55vw,34px);font-weight:600;line-height:1.2;margin-bottom:8px; }
@@ -23,7 +23,7 @@
 .studio-store .text-link { display:inline-block;min-height:44px;padding:12px 0; }
 .studio-store :focus-visible { outline:2px solid #12351d;outline-offset:4px; }
 @media(max-width:700px) {
-  .studio-product-layout { grid-template-columns:1fr; gap:1.15rem; }
+  .studio-product-layout { grid-template-columns:minmax(0,1fr); grid-template-areas:"gallery" "purchase" "story"; gap:1.15rem; }
   .studio-product-copy h1 { font-size:clamp(36px,9vw,44px); }
   .studio-product .studio-size-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; min-width:0; }
   .studio-product .studio-size-options span { display:grid; place-items:center; height:100%; padding:.55rem .25rem; text-align:center; }
@@ -65,14 +65,14 @@
 .studio-primary-action:hover, .studio-checkout button[type="submit"]:hover { background:#244c31; }
 .studio-primary-action:disabled { opacity:.65; cursor:default; }
 .studio-checkout button[type="submit"]:disabled { opacity:.65; cursor:wait; }
-.studio-product-order { max-width:38rem; margin:clamp(1.25rem,4vw,3rem) auto; scroll-margin-top:1rem; }
+.studio-product-order { container-type:inline-size; margin-top:1rem; scroll-margin-top:1rem; }
 .studio-product-editorial {
   display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));
   gap:1rem clamp(1rem,4vw,3rem); border-top:1px solid #cdd3c8; margin-top:clamp(1.25rem,4vw,3rem);
   padding-top:clamp(1rem,3vw,1.75rem);
 }
 .studio-product-editorial .studio-editorial { margin:0; }
-.studio-product-description { border-top:1px solid #cdd3c8; margin:1.25rem 0 0; padding-top:clamp(1rem,3vw,2rem); }
+.studio-product-description { grid-area:story; border-top:1px solid #cdd3c8; margin:0; padding-top:clamp(1rem,3vw,2rem); }
 .studio-product-description h2 { font:400 clamp(1.65rem,3vw,2.4rem)/1.15 var(--gallery-serif, Georgia, serif); margin-bottom:.85rem; }
 .studio-product-story { max-width:70ch; line-height:1.8; }
 
@@ -119,3 +119,18 @@
 .studio-editorial p { margin-bottom: .45rem; }
 .studio-editorial .text-link { display: inline-flex; align-items: center; min-height: 44px; }
 #studio-volume-orders { scroll-margin-top: 1.5rem; }
+
+.studio-product-copy .studio-print-spec { margin-top:.65rem; }
+.studio-checkout-contact, .studio-checkout-locality { display:contents; }
+.studio-product-order .studio-checkout { margin-block:0; }
+.studio-product-order fieldset { gap:.55rem; padding:.7rem; min-inline-size:0; }
+.studio-product-order fieldset > p { margin:0; font-size:.85rem; }
+.studio-product-order label { gap:.1rem; min-width:0; font-size:.85rem; }
+.studio-product-order input { padding:.35rem .5rem; font-size:1rem; }
+.studio-product-copy .studio-returns-policy { margin-block:.65rem; }
+@container (min-width: 320px) {
+  .studio-product-order .studio-checkout-contact,
+  .studio-product-order .studio-checkout-locality { display:grid; gap:.45rem; align-items:end; }
+  .studio-product-order .studio-checkout-contact { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .studio-product-order .studio-checkout-locality { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr); }
+}
