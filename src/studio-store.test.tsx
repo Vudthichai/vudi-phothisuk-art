@@ -27,9 +27,13 @@ it('serves all five distinct product pages with confirmed size pricing and no ch
     const meta=metadata(`/studio-editions/${edition.artworkId}/`);
     expect(meta.title).toContain('Studio Print');expect(meta.description).toContain('Studio Print');
     expect(screen.getByText('Studio Print · Forest & Flowers')).toBeTruthy();
-    studioArtwork(edition).description.forEach(p=>expect([...document.querySelectorAll('.studio-product-intro, .studio-product-story p')].some(node=>node.textContent===p)).toBe(true));
+    studioArtwork(edition).description.forEach(p=>expect([...document.querySelectorAll('.studio-product-story p')].some(node=>node.textContent===p)).toBe(true));
     const reproduction = screen.getByText(/fine-art photographic reproduction/);
-    expect(reproduction.textContent).toContain('reproduction on paper. Vudi Phothisuk created the original painting using mixed-media acrylic with organic plaster on canvas.');
+    expect(reproduction.previousElementSibling?.className).toBe('studio-product-price');
+    expect(reproduction.textContent).not.toMatch(/acrylic|plaster|canvas/i);
+    if (edition.artworkId === '75-leaves') {
+      expect(reproduction.textContent).toBe("A fine-art photographic reproduction of Vudi Phothisuk's original sculptural mixed-media painting, honoring WWII pilot Wallace N. 'Wally' King and his 75 combat missions.");
+    }
     expect(screen.getByRole('button', { name: 'Clean Print View' })).toBeTruthy();
     expect(view.container.querySelector('.studio-original-link')?.previousElementSibling?.className).toBe('studio-product-designation');
     expect(document.querySelector('.studio-returns-policy[open]')).toBeNull();

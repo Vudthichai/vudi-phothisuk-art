@@ -14,11 +14,19 @@ import { StudioEditions } from './StudioEditions';
 import { studioArtwork, studioBase, studioEditionFor, studioPrice, studioSizes } from './editions';
 import { StudioCheckout, useStudioCheckout } from './StudioCheckout';
 import './StudioStore.css';
+
+const printIntroductions: Readonly<Partial<Record<string, string>>> = {
+  'mother-nature': 'A fine-art photographic reproduction of Vudi Phothisuk’s original painting, where a goddess hidden in the forest invites a closer look at our relationship with nature.',
+  'ethereal-bloom': 'A fine-art photographic reproduction of Vudi Phothisuk’s original painting, where five blossoms offer moments of stillness amid a flowing field of color.',
+  'tiger-lily': 'A fine-art photographic reproduction of Vudi Phothisuk’s original painting, with two orange lilies and a sweep of sunset color through evergreen foliage.',
+  '75-leaves': "A fine-art photographic reproduction of Vudi Phothisuk's original sculptural mixed-media painting, honoring WWII pilot Wallace N. 'Wally' King and his 75 combat missions.",
+  'a-forest-forgotten': 'A fine-art photographic reproduction of Vudi Phothisuk’s original painting, inspired by rainforest conservation and centered on a towering tree glimpsed at close range.',
+};
 function PrintCraft({ product = false }: { product?: boolean }) {
   return <section className="studio-editorial">
     <h2>Crafted for your space.</h2>
     <p>Each Studio Print is produced on premium 240gsm lustre photographic paper, bringing to life the rich colors, delicate textures and intricate details of the original artwork.</p>
-    <p>{product && <>Made to order. </>}Each print arrives unframed, ready for a frame of your choosing.</p>
+    <p>{product && <>Unsigned, open-edition print. Made to order. </>}Each print arrives unframed, ready for a frame of your choosing.</p>
   </section>;
 }
 function ConsolidatedShipping() {
@@ -75,7 +83,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
   }
   const cartAvailable = checkoutAvailable && access.cart;
   const singleCheckout = checkoutAvailable && !access.cart;
-  const [introduction, ...story] = artwork.description;
+  const introduction = printIntroductions[edition.artworkId] ?? 'A fine-art photographic reproduction of the original painting by Vudi Phothisuk.';
   const cartCount = lines.reduce((total, line) => total + line.quantity, 0);
   const cartAtLimit = cartCount >= catalog.consumerCartMaxPrints;
 
@@ -115,8 +123,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
         <p className="studio-product-designation">Studio Print · Forest &amp; Flowers</p>
         <Link className="text-link studio-original-link" to={`/collections/forest-and-flowers/${artwork.slug}/`}>View the original painting</Link>
         <p className="studio-product-price" aria-live="polite"><strong>{studioPrice(selected.priceCents)}</strong></p>
-        {introduction && <p className="studio-product-intro"><JunglekeepersText text={introduction}/></p>}
-        <p className="studio-reproduction">Unsigned, open-edition fine-art photographic reproduction on paper. Vudi Phothisuk created the original painting{artwork.medium ? ` using ${artwork.medium.charAt(0).toLowerCase() + artwork.medium.slice(1)}` : ''}.</p>
+        <p className="studio-product-intro">{introduction}</p>
         <StudioGivingSummary edition={edition}/>
         <SizeOptions size={size} onSizeChange={selectSize}/>
         <div className="studio-product-actions">
@@ -151,7 +158,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
     <section className="studio-product-description" aria-labelledby="studio-description-title">
       <h2 id="studio-description-title">About the original painting</h2>
       <div className="studio-product-story">
-        {story.map(paragraph => <p key={paragraph}><JunglekeepersText text={paragraph}/></p>)}
+        {artwork.description.map(paragraph => <p key={paragraph}><JunglekeepersText text={paragraph}/></p>)}
       </div>
       <StudioGiving edition={edition}/>
     </section>

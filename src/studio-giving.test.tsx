@@ -26,12 +26,11 @@ it('places the pledge after the introduction and preserves the detailed giving s
   if(edition.contribution){
    expect(giving).not.toBeNull();
    const summary=view.container.querySelector('.studio-giving-summary');
-   expect(summary?.previousElementSibling?.className).toBe('studio-reproduction');
-   expect(summary?.previousElementSibling?.previousElementSibling?.className).toBe('studio-product-intro');
+   expect(summary?.previousElementSibling?.className).toBe('studio-product-intro');
    expect(summary?.nextElementSibling?.classList.contains('studio-size-options')).toBe(true);
    expect(summary?.querySelector('strong')?.textContent).toBe(`${edition.contribution.percentOfProfit}%`);
    expect(summary?.textContent).toBe(edition.artworkId==='75-leaves'
-     ? '75% of profits from this Studio Print will support a veterans foundation. Recipient to be announced.'
+     ? '75% of profits support a veterans foundation. Recipient to be announced.'
      : '20% of profits from this Studio Print will be donated to Junglekeepers in support of rainforest conservation.');
    expect(giving?.previousElementSibling?.className).toBe('studio-product-story');
    expect(giving?.textContent).toContain(`${edition.contribution.percentOfProfit}% of profits from this Studio Print`);
