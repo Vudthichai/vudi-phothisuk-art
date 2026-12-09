@@ -11,26 +11,32 @@ it('serves all five distinct product pages with confirmed size pricing and no ch
   for (const edition of studioEditions) {
     const view=render(<MemoryRouter initialEntries={[`/studio-editions/${edition.artworkId}/`]}><Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes></MemoryRouter>);
     const details=within(view.container.querySelector<HTMLFieldSetElement>('.studio-size-options-details')!);
-    const gallery=within(view.container.querySelector<HTMLFieldSetElement>('.studio-size-options-gallery')!);
-    expect(document.querySelector('.studio-product-price')?.textContent).toContain('$45Selected size · Made to order');
+    expect(document.querySelector('.studio-product-price')?.textContent).toContain('$45');
     expect(details.getAllByRole('radio')).toHaveLength(2);
-    expect(gallery.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
     expect(document.querySelector('.studio-framing-note')?.textContent).toBe('Prints are sold unframed. Room view and framing are illustrative.');
     expect(studioSizes.map(s=>s.priceCents)).toEqual([4500,9500]);
     const larger=details.getByRole('radio',{name:'12 × 16 inches — $95'});
     fireEvent.click(larger);expect((larger as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText('12 × 16 inches — $95 · Made to order')).toBeTruthy();
     expect(document.querySelector('.studio-product-price strong')?.textContent).toBe('$95');
     fireEvent.click(details.getByRole('radio',{name:'9 × 12 inches — $45'}));
     expect(document.querySelector('.studio-product-price strong')?.textContent).toBe('$45');
-    expect(screen.getByRole('link',{name:'View the original artwork'}).getAttribute('href')).toBe(`/collections/forest-and-flowers/${edition.artworkId}/`);
+    expect(screen.getByRole('link',{name:'View the original painting'}).getAttribute('href')).toBe(`/collections/forest-and-flowers/${edition.artworkId}/`);
     expect(document.querySelector('input[type="email"],input[name="card"],a[href*="checkout"]')).toBeNull();
     expect(screen.queryByRole('button',{name:/buy|cart|checkout/i})).toBeNull();
     const meta=metadata(`/studio-editions/${edition.artworkId}/`);
     expect(meta.title).toContain('Studio Print');expect(meta.description).toContain('Studio Print');
     expect(screen.getByText('Studio Print · Forest & Flowers')).toBeTruthy();
-    studioArtwork(edition).description.slice(0,2).forEach(p=>expect([...document.querySelectorAll('.studio-product-description p')].some(node=>node.textContent===p)).toBe(true));
-    expect(screen.getByText('A fine-art reproduction of the original mixed-media painting.')).toBeTruthy();
+    studioArtwork(edition).description.forEach(p=>expect([...document.querySelectorAll('.studio-product-story p')].some(node=>node.textContent===p)).toBe(true));
+    const reproduction = screen.getByText(/fine-art photographic reproduction/);
+    expect(reproduction.previousElementSibling?.className).toBe('studio-product-price');
+    expect(reproduction.textContent).not.toMatch(/acrylic|plaster|canvas/i);
+    if (edition.artworkId === '75-leaves') {
+      expect(reproduction.textContent).toBe("A fine-art photographic reproduction of Vudi Phothisuk's original sculptural mixed-media painting, honoring WWII pilot Wallace N. 'Wally' King and his 75 combat missions.");
+    }
+    expect(screen.getByRole('button', { name: 'Clean Print View' })).toBeTruthy();
+    expect(view.container.querySelector('.studio-original-link')?.previousElementSibling?.className).toBe('studio-product-designation');
+    expect(document.querySelector('.studio-returns-policy[open]')).toBeNull();
     expect(meta.indexable).toBe(true);expect(meta.graph[0]['@type']).toBe('ProductGroup');expect(meta.graph[0]).not.toHaveProperty('offers');expect(meta.social).toBeTruthy();
     view.unmount();
   }
@@ -97,6 +103,32 @@ it('reviews a promotional code and shows the full discounted breakdown', async (
     fireEvent.change(screen.getByLabelText('Promotional code'), { target: { value: '' } });
     expect(screen.queryByRole('button', { name: 'Continue to Square' })).toBeNull();
   } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('caps Add to cart at ten prints across artworks and sizes with a bulk inquiry link', async () => {
+  const key = 'studio-print-cart-v1';
+  localStorage.setItem(key, JSON.stringify([
+    { artwork: 'ethereal-bloom', size: '9x12', quantity: 5 },
+    { artwork: 'mother-nature', size: '12x16', quantity: 4 },
+  ]));
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ mode: 'live', checkout: true, cart: true })));
+  try {
+    render(<MemoryRouter initialEntries={['/studio-editions/mother-nature/']}>
+      <Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes>
+    </MemoryRouter>);
+    const add = await screen.findByRole<HTMLButtonElement>('button', { name: 'Add to cart' });
+    expect(add.disabled).toBe(false);
+    fireEvent.click(add);
+    expect(add.disabled).toBe(true);
+    expect(screen.getByRole('link', { name: 'View cart (10)' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Inquire about a larger order' }).getAttribute('href')).toBe('#studio-volume-orders');
+    fireEvent.click(add);
+    const lines = JSON.parse(localStorage.getItem(key)!);
+    expect(lines.map((line: { quantity: number }) => line.quantity)).toEqual([5, 4, 1]);
+  } finally {
+    localStorage.removeItem(key);
     vi.unstubAllGlobals();
   }
 });

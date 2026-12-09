@@ -27,6 +27,6 @@ export function contributionCardLine(giving: ContributionIntention) {
 
 export function contributionSummary(giving: ContributionIntention) {
   return giving.cause === 'veterans'
-    ? `${giving.percentOfProfit}% of profits from this Studio Print will support a veterans foundation. Recipient to be announced.`
+    ? `${giving.percentOfProfit}% of profits support a veterans foundation. Recipient to be announced.`
     : contributionStatement(giving);
 }
