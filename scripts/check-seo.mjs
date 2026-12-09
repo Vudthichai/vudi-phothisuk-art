@@ -135,7 +135,7 @@ test('all five Studio Print pages publish ten priced variants without claiming l
   }
 });
 
-test('initial collection pages separate individual shopping links from coming-soon bundles', async () => {
+test('initial collection pages separate individual shopping links from collection bundles', async () => {
   for (const path of ['/studio-editions/', '/available-art/', '/collections/forest-and-flowers/']) {
     const doc = await documentFor({ path });
     const section = doc.querySelector('.studio-editions');
@@ -147,7 +147,6 @@ test('initial collection pages separate individual shopping links from coming-so
       assert(pages.some(page => page.path === new URL(link.href, site).pathname));
       assert.doesNotMatch(link.closest('article').textContent, /coming soon/i);
     }
-    assert.equal(section.querySelectorAll('.studio-bundle .studio-status').length, 2);
-    for (const label of section.querySelectorAll('.studio-bundle .studio-status')) assert.equal(label.textContent, 'Coming Soon');
+    assert.doesNotMatch(section.querySelector('.studio-bundle').textContent, /coming soon/i);
   }
 });

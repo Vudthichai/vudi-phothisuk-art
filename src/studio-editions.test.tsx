@@ -21,7 +21,7 @@ it('presents only the five approved reproductions with authentic photographs and
   expect(screen.getByText('$180')).toBeTruthy();
   expect(studioCollectionBundle.editionIds).toEqual(studioEditions.map(edition => edition.id));
   expect(screen.queryByRole('button')).toBeNull();
-  expect(document.querySelector('form, input, iframe, a[href^="mailto:"]')).toBeNull();
+  expect(document.querySelector('form, input:not([type="radio"]), iframe, a[href^="mailto:"]')).toBeNull();
   expect(document.querySelector('.studio-editions-grid')?.textContent).not.toMatch(/reproduction|unsigned|beneficiary|Paper|production details|View edition details/i);
 });
 it('limits individual panels to eligible art and preserves gifted originals as Not for Sale', () => {

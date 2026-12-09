@@ -25,7 +25,7 @@ it('deters image saving and dragging while leaving page context menus and scroll
 });
 it('preserves linked artwork context menus, navigation and accessible names', () => {
   render(<MemoryRouter><StudioEditions/></MemoryRouter>);
-  for(const photograph of screen.getAllByRole('img')) {
+  for(const photograph of screen.getAllByRole('img').filter(image => image.closest('a'))) {
     expect(fireEvent.contextMenu(photograph)).toBe(true);
     expect(fireEvent.dragStart(photograph)).toBe(false);
     const link = photograph.closest('a')!;

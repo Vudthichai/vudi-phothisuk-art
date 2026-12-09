@@ -104,11 +104,11 @@ pages.push(page(studioBase, 'Forest & Flowers — Studio Editions', 'Shop five i
     { '@type': 'CollectionPage', '@id': studioUrl + '#webpage', url: studioUrl, name: 'Studio Editions', mainEntity: { '@type': 'ItemList', itemListElement: printItems } },
     { '@type': 'ProductGroup', '@id': studioUrl + '#studio-bundle-title', url: studioUrl + '#studio-bundle-title',
       name: studioCollectionBundle.title, description: bundleDescription, brand: { '@type': 'Brand', name: 'Vudi Phothisuk Art' },
-      image: collectionImages.map(image => absolute(image.src)), productGroupID: studioCollectionBundle.id, variesBy: 'https://schema.org/size',
+      image: studioCollectionBundle.options.map(option => absolute(option.galleryWallImage.variants.at(-1)!.src)), productGroupID: studioCollectionBundle.id, variesBy: 'https://schema.org/size',
       hasVariant: studioCollectionBundle.options.map(option => ({
         '@type': 'Product', '@id': studioUrl + '#' + option.id, url: studioUrl + '#' + option.id,
         name: studioCollectionBundle.title + ' — ' + option.sizeLabel, description: bundleDescription,
-        image: collectionImages.map(image => absolute(image.src)), size: option.sizeLabel, sku: option.id,
+        image: absolute(option.galleryWallImage.variants.at(-1)!.src), size: option.sizeLabel, sku: option.id,
         offers: { '@type': 'Offer', url: studioUrl + '#' + option.id, price: (option.priceCents / 100).toFixed(2), priceCurrency: 'USD' },
       })),
     },
