@@ -139,7 +139,8 @@ test('initial collection pages separate individual shopping links from coming-so
   for (const path of ['/studio-editions/', '/available-art/', '/collections/forest-and-flowers/']) {
     const doc = await documentFor({ path });
     const section = doc.querySelector('.studio-editions');
-    assert.match(section.textContent, /Individual Studio Prints are offered online and made to order/);
+    if (path === '/studio-editions/') assert.doesNotMatch(section.textContent, /Choose a print and size to check current ordering availability/);
+    else assert.match(section.textContent, /Individual Studio Prints are offered online and made to order/);
     const links = [...section.querySelectorAll('.studio-shop-link')];
     assert.equal(links.length, 5);
     for (const link of links) {

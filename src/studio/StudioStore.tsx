@@ -25,8 +25,9 @@ const printIntroductions: Readonly<Partial<Record<string, string>>> = {
 function PrintCraft({ product = false }: { product?: boolean }) {
   return <section className="studio-editorial">
     <h2>Crafted for your space.</h2>
-    <p>Each Studio Print is produced on premium 240gsm lustre photographic paper, bringing to life the rich colors, delicate textures and intricate details of the original artwork.</p>
-    <p>{product && <>Unsigned, open-edition print. Made to order. </>}Each print arrives unframed, ready for a frame of your choosing.</p>
+    <p>Printed on premium 240gsm lustre photographic paper to beautifully capture the colors and intricate details of the original artwork.</p>
+    <p>Made to order and delivered unframed, ready for a frame of your choosing.</p>
+    {product && <p className="studio-print-spec">Unsigned, open-edition print.</p>}
   </section>;
 }
 function ConsolidatedShipping() {
@@ -116,7 +117,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
             <ForestPhotograph image={{...view.image,alt:''}} sizes="100px"/><span>{view.label}</span>
           </button>)}
         </div>}
-        <p className="studio-framing-note">Prints are sold unframed.{views[viewIndex].kind === 'reference' && ' Room view and framing are illustrative.'}</p>
+        {views[viewIndex].kind === 'reference' && <p className="studio-framing-note">Room view and framing are illustrative.</p>}
       </div>
       <div className="studio-product-copy">
         <h1>{artwork.title}</h1>
@@ -137,31 +138,27 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
             {cartAtLimit ? <span id="studio-add-limit">Your cart has reached the {catalog.consumerCartMaxPrints}-print limit. <a href="#studio-volume-orders">Inquire about a larger order</a>.</span> : added}
           </span>}
         </div>
-        <PrintCraft product/>
         <noscript><p>For ordering assistance, <a className="text-link"
           href={`mailto:vudiphothisukart@gmail.com?subject=${encodeURIComponent(`Studio Print inquiry: ${artwork.title}`)}`}>email the studio</a>.</p></noscript>
+        <PrintCraft product/>
+        {singleCheckout && <section id="studio-print-order" className="studio-product-order" aria-label="Order this print" tabIndex={-1}>
+          <StudioCheckout artwork={edition.artworkId} title={artwork.title} size={selected} invite={access.invite}/>
+        </section>}
+        <details className="studio-returns-policy" id="studio-returns-policy">
+          <summary>Returns policy</summary>
+          <p>All Studio Prints are made to order. All sales are final. Returns or exchanges for change of mind are not accepted. If your print arrives damaged, defective, or incorrect, please contact us within 14 days of delivery so we can arrange an appropriate resolution. This policy does not limit your applicable consumer rights.</p>
+        </details>
+        {cartAvailable && <ConsolidatedShipping/>}
       </div>
+      <section className="studio-product-description" aria-labelledby="studio-description-title">
+        <h2 id="studio-description-title">About the original painting</h2>
+        <div className="studio-product-story">
+          {artwork.description.map(paragraph => <p key={paragraph}><JunglekeepersText text={paragraph}/></p>)}
+        </div>
+        <StudioGiving edition={edition}/>
+      </section>
     </div>
-
-    {singleCheckout && <section id="studio-print-order" className="studio-product-order" aria-label="Order this print">
-      <StudioCheckout artwork={edition.artworkId} title={artwork.title} size={selected} invite={access.invite}/>
-    </section>}
-
-    <div className="studio-product-editorial">
-      {cartAvailable && <ConsolidatedShipping/>}
-      <ArtAtScale/>
-    </div>
-    <details className="studio-returns-policy" id="studio-returns-policy">
-      <summary>Returns policy</summary>
-      <p>All Studio Prints are made to order. All sales are final. Returns or exchanges for change of mind are not accepted. If your print arrives damaged, defective, or incorrect, please contact us within 14 days of delivery so we can arrange an appropriate resolution. This policy does not limit your applicable consumer rights.</p>
-    </details>
-    <section className="studio-product-description" aria-labelledby="studio-description-title">
-      <h2 id="studio-description-title">About the original painting</h2>
-      <div className="studio-product-story">
-        {artwork.description.map(paragraph => <p key={paragraph}><JunglekeepersText text={paragraph}/></p>)}
-      </div>
-      <StudioGiving edition={edition}/>
-    </section>
+    <div className="studio-product-editorial"><ArtAtScale/></div>
     <ExploreStudioCollection edition={edition}/>
     {open && <FullscreenArtworkViewer title={`${artwork.title} Studio Print`} images={views.map(view => view.image)} initialIndex={viewIndex} onClose={() => setOpen(false)}/>}
   </section>;

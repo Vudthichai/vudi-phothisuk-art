@@ -14,7 +14,7 @@ it('serves all five distinct product pages with confirmed size pricing and no ch
     expect(document.querySelector('.studio-product-price')?.textContent).toContain('$45');
     expect(details.getAllByRole('radio')).toHaveLength(2);
     expect(screen.getAllByRole('radio')).toHaveLength(2);
-    expect(document.querySelector('.studio-framing-note')?.textContent).toBe('Prints are sold unframed. Room view and framing are illustrative.');
+    expect(document.querySelector('.studio-framing-note')?.textContent).toBe('Room view and framing are illustrative.');
     expect(studioSizes.map(s=>s.priceCents)).toEqual([4500,9500]);
     const larger=details.getByRole('radio',{name:'12 × 16 inches — $95'});
     fireEvent.click(larger);expect((larger as HTMLInputElement).checked).toBe(true);

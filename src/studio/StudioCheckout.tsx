@@ -114,13 +114,17 @@ export function StudioCheckout({ artwork, title, size, invite, bundleTitles, car
     <fieldset disabled={pending}>
       <legend>{invite ? 'Private checkout test' : bundleTitles ? 'Buy the Complete Studio Collection' : cart ? 'Checkout' : 'Buy this Studio Print'}</legend>
       <p>{invite ? 'This private checkout uses a real payment.' : 'Standard shipping to eligible addresses in the contiguous U.S.'}</p>
-      <label>Full name <input name="name" autoComplete="name" maxLength={100} required/></label>
-      <label>Email <input name="email" type="email" autoComplete="email" maxLength={254} required/></label>
+      <div className="studio-checkout-contact">
+        <label>Full name <input name="name" autoComplete="name" maxLength={100} required/></label>
+        <label>Email <input name="email" type="email" autoComplete="email" maxLength={254} required/></label>
+      </div>
       <label>U.S. street address <input name="line1" autoComplete="address-line1" maxLength={100} required/></label>
       <label>Apartment or suite <input name="line2" autoComplete="address-line2" maxLength={100}/></label>
-      <label>City <input name="city" autoComplete="address-level2" maxLength={80} required/></label>
-      <label>State abbreviation <input name="state" autoComplete="address-level1" pattern="[A-Za-z]{2}" maxLength={2} required/></label>
-      <label>ZIP code <input name="zip" autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" maxLength={10} required/></label>
+      <div className="studio-checkout-locality">
+        <label>City <input name="city" autoComplete="address-level2" maxLength={80} required/></label>
+        <label>State abbreviation <input name="state" autoComplete="address-level1" pattern="[A-Za-z]{2}" maxLength={2} required/></label>
+        <label>ZIP code <input name="zip" autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" maxLength={10} required/></label>
+      </div>
       {!invite && !bundleTitles && <label>Promotional code <input name="promotionCode" autoComplete="off" maxLength={32} spellCheck={false}/></label>}
       {currentQuote && bundleTitles && <div><p>Includes one of each artwork in {size.label}</p><ul>{bundleTitles.map(artwork => <li key={artwork}>{artwork}</li>)}</ul></div>}
       {cart && currentQuote?.lines && <ul aria-label="Reviewed prints">{currentQuote.lines.map(line => {

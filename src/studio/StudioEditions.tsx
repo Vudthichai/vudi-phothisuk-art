@@ -36,7 +36,7 @@ export function StudioEditions({ title = 'Studio Editions', listingLink = true }
   }
   return <section className="studio-editions" id="studio-editions" aria-labelledby="studio-editions-title">
     <header className="studio-section-intro"><h2 id="studio-editions-title">{title}</h2>{listingLink && <Link className="text-link" to={studioBase + '/'}>Shop all individual Studio Prints</Link>}</header>
-    <p>Individual Studio Prints are offered online and made to order. Choose a print and size to check current ordering availability.</p>
+    {listingLink && <p>Individual Studio Prints are offered online and made to order. Choose a print and size to check current ordering availability.</p>}
     <div className="studio-editions-grid">{studioEditions.map(edition => <EditionCard key={edition.id} edition={edition} available={available}/>)}</div>
     <aside className="studio-bundle" aria-labelledby="studio-bundle-title">
       <h3 id="studio-bundle-title">{studioCollectionBundle.title}</h3>
