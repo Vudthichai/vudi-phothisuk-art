@@ -8,11 +8,15 @@ import { Layout } from './components/Layout';
 import { HomeExhibition } from './home/HomeEditorial';
 import photographs from './home/exhibition-photographs.json';
 afterEach(cleanup);
-it('keeps the original opening while presenting prints, both prices and commissions without a public promotion',()=>{
+it('keeps the artist portfolio and commissions without a homepage print feature',()=>{
  const {container}=render(<MemoryRouter><Home/></MemoryRouter>);
  expect(screen.getByRole('heading',{level:1,name:'Make some art today.'})).toBeTruthy();expect(container.querySelector('.mother-nature')).toBeTruthy();expect(screen.getByText(/A hidden goddess emerges/)).toBeTruthy();
- const studio=screen.getByRole('region',{name:'Bring a little nature home.'});expect(within(studio).getByText('9 × 12 inches')).toBeTruthy();expect(within(studio).getByText('$45')).toBeTruthy();expect(within(studio).getByText('12 × 16 inches')).toBeTruthy();expect(within(studio).getByText('$95')).toBeTruthy();expect(within(studio).getByRole('link',{name:/Shop Studio Prints$/}).getAttribute('href')).toBe('/studio-editions/');
- for(const [title,slug] of [['Mother Nature','mother-nature'],['Ethereal Bloom','ethereal-bloom'],['Tiger Lily','tiger-lily'],['75 Leaves','75-leaves'],['A Forest Forgotten','a-forest-forgotten']])expect(within(studio).getByRole('link',{name:`Shop ${title} Studio Print`}).getAttribute('href')).toBe(`/studio-editions/${slug}/`);
+ expect(screen.queryByText('Bring a little nature home.')).toBeNull();
+ expect(container.querySelector('a[href^="/studio-editions"]')).toBeNull();
+ expect(container.querySelector('img[src^="/studio-editions/"]')).toBeNull();
+ expect(screen.getByRole('link',{name:/Explore Forest & Flowers/})).toBeTruthy();
+ expect(screen.getByRole('link',{name:'Meet the artist'})).toBeTruthy();
+ expect(screen.getByRole('link',{name:/Open in Spotify/})).toBeTruthy();
  const commission=screen.getByRole('region',{name:'Something uniquely yours.'});expect(within(commission).getByRole('link',{name:/Start a commission/}).getAttribute('href')).toContain('mailto:vudiphothisukart@gmail.com');expect(container.textContent).not.toContain('FOREST40');expect(container.querySelector('img[src="/brand/msat-floral.png"]')).toBeTruthy();
 });
 it('removes Selected Collections from the homepage while retaining collection access in navigation and Available Art',()=>{
