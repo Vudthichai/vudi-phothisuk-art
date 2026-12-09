@@ -178,3 +178,19 @@
   .forest-editorial-continuation { margin-top: 30px; }
   .forest-acquisition-previous + .forest-acquisition-collection { border-top: 1px solid #c5cdbf; }
 }
+
+.forest-section-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-bottom: 16px;
+  font-size: .875rem;
+}
+.forest-section-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.private-forest :is(#forest-artworks, #studio-editions) { scroll-margin-top: 24px; }
