@@ -25,6 +25,8 @@
 @media(max-width:700px) {
   .studio-product-layout { grid-template-columns:1fr; gap:1.15rem; }
   .studio-product-copy h1 { font-size:clamp(36px,9vw,44px); }
+  .studio-product .studio-size-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; min-width:0; }
+  .studio-product .studio-size-options span { display:grid; place-items:center; height:100%; padding:.55rem .25rem; text-align:center; }
   .studio-product .studio-breadcrumbs { margin-bottom:1rem; gap:0 1.1rem; }
   .studio-product-gallery .studio-product-image img { max-height:min(50vh, 390px); }
   .studio-product-gallery .studio-gallery-views img { height:56px; }
@@ -43,14 +45,17 @@
 .studio-gallery-views img { display:block;width:100%;height:100px;object-fit:contain; }
 .studio-gallery-views span { display:block;font-size:.7rem;line-height:1.5;margin-top:8px; }
 
-.studio-product-designation { font-style:italic;font-size:.95rem;margin-bottom:.9rem; }
+.studio-product-designation { font-style:italic;font-size:.95rem;margin-bottom:0; }
 .studio-product { background:#f7f5ef; }
 .studio-gallery-caption-row { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
 .studio-product-intro { max-width:55ch; line-height:1.7; margin:0 0 1rem; }
 .studio-product-actions { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; margin-top:.9rem; }
 .studio-cart-feedback { flex-basis:100%; font-size:.85rem; }
 .studio-cart-feedback:empty { display:none; }
-.studio-order-note { margin:0; font-size:.85rem; }
+.studio-store .studio-original-link { display:inline-flex; align-items:center; padding:.45rem 0; margin-bottom:.35rem; }
+.studio-reproduction { max-width:55ch; margin:0 0 .85rem; font-size:.9rem; line-height:1.65; }
+.studio-product-copy .studio-editorial { border-top:1px solid #cdd3c8; padding-top:.85rem; }
+.studio-product-copy .studio-editorial p { font-size:.9rem; }
 .studio-primary-action, .studio-checkout button[type="submit"] {
   display:inline-flex; min-height:46px; align-items:center; justify-content:center;
   padding:.65rem 1.3rem; background:#12351d; color:#f7f5ef; border:1px solid #12351d;

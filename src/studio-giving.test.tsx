@@ -26,7 +26,8 @@ it('places the pledge after the introduction and preserves the detailed giving s
   if(edition.contribution){
    expect(giving).not.toBeNull();
    const summary=view.container.querySelector('.studio-giving-summary');
-   expect(summary?.previousElementSibling?.className).toBe('studio-product-intro');
+   expect(summary?.previousElementSibling?.className).toBe('studio-reproduction');
+   expect(summary?.previousElementSibling?.previousElementSibling?.className).toBe('studio-product-intro');
    expect(summary?.nextElementSibling?.classList.contains('studio-size-options')).toBe(true);
    expect(summary?.querySelector('strong')?.textContent).toBe(`${edition.contribution.percentOfProfit}%`);
    expect(summary?.textContent).toBe(edition.artworkId==='75-leaves'

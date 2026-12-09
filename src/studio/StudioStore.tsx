@@ -13,11 +13,11 @@ import { StudioEditions } from './StudioEditions';
 import { studioArtwork, studioBase, studioEditionFor, studioPrice, studioSizes } from './editions';
 import { StudioCheckout, useStudioCheckout } from './StudioCheckout';
 import './StudioStore.css';
-function PrintCraft() {
+function PrintCraft({ product = false }: { product?: boolean }) {
   return <section className="studio-editorial">
     <h2>Crafted for your space.</h2>
     <p>Each Studio Print is produced on premium 240gsm lustre photographic paper, bringing to life the rich colors, delicate textures and intricate details of the original artwork.</p>
-    <p>Each print arrives unframed, ready for a frame of your choosing.</p>
+    <p>{product && <>Made to order. </>}Each print arrives unframed, ready for a frame of your choosing.</p>
   </section>;
 }
 function ConsolidatedShipping() {
@@ -109,8 +109,10 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
       <div className="studio-product-copy">
         <h1>{artwork.title}</h1>
         <p className="studio-product-designation">Studio Print · Forest &amp; Flowers</p>
+        <Link className="text-link studio-original-link" to={`/collections/forest-and-flowers/${artwork.slug}/`}>View the original painting</Link>
         <p className="studio-product-price" aria-live="polite"><strong>{studioPrice(selected.priceCents)}</strong></p>
         {introduction && <p className="studio-product-intro"><JunglekeepersText text={introduction}/></p>}
+        <p className="studio-reproduction">Unsigned, open-edition fine-art photographic reproduction of Vudi Phothisuk’s original painting{artwork.medium ? ` in ${artwork.medium.charAt(0).toLowerCase() + artwork.medium.slice(1)}` : ''}.</p>
         <StudioGivingSummary edition={edition}/>
         <SizeOptions size={size} onSizeChange={selectSize}/>
         <div className="studio-product-actions">
@@ -119,9 +121,9 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
             <Link className="text-link" to="/studio-editions/#studio-cart">View cart ({lines.reduce((sum, line) => sum + line.quantity, 0)})</Link>
           </>}
           {singleCheckout && <a className="studio-primary-action" href="#studio-print-order">Order this print</a>}
-          {!checkoutAvailable && <p className="studio-order-note">Made to order.</p>}
           {cartAvailable && <span className="studio-cart-feedback" role="status">{added}</span>}
         </div>
+        <PrintCraft product/>
         <noscript><p>For ordering assistance, <a className="text-link"
           href={`mailto:vudiphothisukart@gmail.com?subject=${encodeURIComponent(`Studio Print inquiry: ${artwork.title}`)}`}>email the studio</a>.</p></noscript>
       </div>
@@ -133,7 +135,6 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
 
     <div className="studio-product-editorial">
       {cartAvailable && <ConsolidatedShipping/>}
-      <PrintCraft/>
       <ArtAtScale/>
     </div>
     <details className="studio-returns-policy" id="studio-returns-policy">
@@ -144,10 +145,8 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
       <h2 id="studio-description-title">About the original painting</h2>
       <div className="studio-product-story">
         {story.map(paragraph => <p key={paragraph}><JunglekeepersText text={paragraph}/></p>)}
-        <p>A fine-art reproduction of the original mixed-media painting. Unsigned, open-edition reproduction by Vudi Phothisuk.</p>
       </div>
       <StudioGiving edition={edition}/>
-      <Link className="text-link" to={`/collections/forest-and-flowers/${artwork.slug}/`}>View the original artwork</Link>
     </section>
     <ExploreStudioCollection edition={edition}/>
     {open && <FullscreenArtworkViewer title={`${artwork.title} Studio Print`} images={views.map(view => view.image)} initialIndex={viewIndex} onClose={() => setOpen(false)}/>}

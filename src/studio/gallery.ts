@@ -22,7 +22,7 @@ export function studioGallery(edition: StudioEdition, sizeId = studioSizes[0].id
   if (!image) throw new Error(`Missing size-specific gallery composite: ${edition.artworkId}/${sizeId}`);
   const supplied = (additionalStudioViews[edition.id] ?? []).filter(view => view.approval === 'artist-approved' && (!['framed','lifestyle'].includes(view.kind) || view.verifiedSizeIds?.includes(sizeId)));
   return [{ id:`${edition.id}-room-${sizeId}`, kind:'reference', label:'In a Space', image, approval:sizeId === '12x16' ? 'artist-approved' : 'approved-print-composite', modeledSizeIds:[sizeId] },
-    { id:`${edition.id}-clean`, kind:'clean', label:'Artwork Detail', image:studioPrintImage(edition), approval:'artist-approved' }, ...supplied];
+    { id:`${edition.id}-clean`, kind:'clean', label:'Clean Print View', image:studioPrintImage(edition), approval:'artist-approved' }, ...supplied];
 }
 // Keep reviewed collection-card/sharing imagery unchanged; only the product gallery varies by size.
 export function studioPrimaryImage(edition: StudioEdition) { return approvedImages[edition.artworkId]; }
