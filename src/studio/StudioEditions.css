@@ -59,5 +59,21 @@
 .studio-bundle-option .studio-price { font-size:1.25rem;font-weight:600; }
 .studio-bundle-savings { margin:.25rem 0 0; }
 .studio-bundle-option .studio-primary-action { margin-top:.85rem; }
-.studio-bundle .studio-checkout { max-width:36rem;margin-top:1rem; }
+.studio-bundle .studio-bundle-dialog {
+  width:min(calc(100% - 2rem), 37rem); max-width:none; max-height:calc(100% - 2rem);
+  margin:auto; padding:clamp(1rem,4vw,1.6rem); border:1px solid #cdd3c8;
+  border-radius:.65rem; background:#f7f5ef; color:#12351d; box-shadow:0 1rem 4rem #13201930;
+}
+html:has(.studio-bundle-dialog[open]) { overflow:hidden; }
+.studio-bundle-dialog::backdrop { background:#18261db3; }
+.studio-bundle-checkout-header { display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem;margin-bottom:1rem; }
+.studio-bundle-checkout-header h4 { font:400 clamp(1.35rem,4vw,1.85rem)/1.15 var(--gallery-serif, Georgia, serif);margin:0 0 .4rem; }
+.studio-bundle-checkout-header p { font-size:.85rem;margin:0; }
+.studio-bundle-close { min-height:44px;min-width:44px;padding:.35rem;background:none;border:0;color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:.2em; }
+.studio-bundle .studio-bundle-dialog fieldset { position:relative;border:0;border-top:1px solid #cdd3c8;padding:.8rem 0 0; }
+.studio-bundle-dialog legend { position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap; }
+.studio-bundle-dialog .studio-returns-policy { margin:.75rem 0 0; }
+@media(max-width:480px) {
+  .studio-bundle .studio-bundle-dialog { width:calc(100% - 1rem);max-height:calc(100% - 1rem); }
+}
 @media(max-width:700px) { .studio-bundle-display { grid-template-columns:minmax(0,1fr); } }

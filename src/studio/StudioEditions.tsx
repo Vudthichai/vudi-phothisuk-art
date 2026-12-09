@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { trackPrint } from '../analytics/tracker';
 import { contributionCardLine } from './contributions';
 import { Link } from 'react-router-dom';
@@ -25,7 +25,7 @@ export function EditionCard({ edition }: { edition: StudioEdition }) {
 export function StudioEditions({ title = 'Studio Editions', listingLink = true }: { title?: string; listingLink?: boolean }) {
   const access = useStudioCheckout(false);
   const [bundleSize, setBundleSize] = useState('');
-  const [orderingBundle, setOrderingBundle] = useState(false);
+  const bundleDialog = useRef<HTMLDialogElement>(null);
   const option = studioCollectionBundle.options.find(item => item.sizeId === bundleSize) ?? studioCollectionBundle.options[0];
   const size = studioSizes.find(item => item.id === option.sizeId);
   const bundleEditions = studioCollectionBundle.editionIds.map(id => studioEditions.find(edition => edition.id === id)!);
@@ -59,16 +59,24 @@ export function StudioEditions({ title = 'Studio Editions', listingLink = true }
             <p className="studio-price-status"><span className="studio-price">{studioPrice(option.priceCents)}</span></p>
             <p className="studio-bundle-savings">Save {studioPrice(option.savingsCents)}</p>
           </div>
-          {access?.bundles && <button type="button" className="studio-primary-action" onClick={() => {
+          {access?.bundles && <button type="button" className="studio-primary-action" aria-haspopup="dialog" onClick={event => {
             if (!bundleSize) selectBundle(option.sizeId, option.priceCents);
-            setOrderingBundle(true);
+            event.currentTarget.focus();
+            bundleDialog.current?.showModal();
           }}>Order collection</button>}
         </div>
       </div>
-      {access?.bundles && orderingBundle && size && <>
-        <details id="studio-bundle-returns"><summary>Returns policy</summary><p>All Studio Prints are made to order. All sales are final. Returns or exchanges for change of mind are not accepted. If your print arrives damaged, defective, or incorrect, please contact us within 14 days of delivery so we can arrange an appropriate resolution. This policy does not limit your applicable consumer rights.</p></details>
+      {access?.bundles && size && <dialog ref={bundleDialog} className="studio-bundle-dialog studio-product-order" aria-labelledby="studio-bundle-checkout-title">
+        <header className="studio-bundle-checkout-header">
+          <div>
+            <h4 id="studio-bundle-checkout-title">Complete Studio Collection</h4>
+            <p>Five prints · {option.sizeLabel} · {studioPrice(option.priceCents)}</p>
+          </div>
+          <button type="button" className="studio-bundle-close" onClick={() => bundleDialog.current?.close()}>Close</button>
+        </header>
         <StudioCheckout artwork={studioCollectionBundle.id} title={studioCollectionBundle.title} size={{...size, priceCents:option.priceCents}} bundleTitles={bundleEditions.map(edition => studioArtwork(edition).title)}/>
-      </>}
+        <details id="studio-bundle-returns" className="studio-returns-policy"><summary>Returns policy</summary><p>All Studio Prints are made to order. All sales are final. Returns or exchanges for change of mind are not accepted. If your print arrives damaged, defective, or incorrect, please contact us within 14 days of delivery so we can arrange an appropriate resolution. This policy does not limit your applicable consumer rights.</p></details>
+      </dialog>}
     </aside>
   </section>;
 }
