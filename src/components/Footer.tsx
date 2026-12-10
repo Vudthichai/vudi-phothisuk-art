@@ -5,11 +5,11 @@ export function Footer() {
     <div className="footer-links">
       <Link className="footer-name" to="/">Vudi Phothisuk Art</Link>
       <nav className="footer-navigation" aria-label="Footer navigation">
-        <Link to="/collections">Collections</Link>
-        <Link to="/available-art">Available Art</Link>
-        <Link to="/studio-editions">Studio Editions</Link>
-        <Link to="/about">About</Link>
-        <Link to="/exhibitions">Exhibitions</Link>
+        <Link to="/collections/">Collections</Link>
+        <Link to="/available-art/">Available Art</Link>
+        <Link to="/studio-editions/">Studio Editions</Link>
+        <Link to="/about/">About</Link>
+        <Link to="/exhibitions/">Exhibitions</Link>
       </nav>
     </div>
     <div className="footer-msat">

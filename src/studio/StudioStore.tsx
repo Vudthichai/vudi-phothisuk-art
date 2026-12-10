@@ -45,7 +45,7 @@ function ArtAtScale() {
 }
 export function StudioListing() {
   const access = useStudioCheckout(false);
-  return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art">Available Art</Link><Link to="/collections/forest-and-flowers">Forest &amp; Flowers</Link></nav><p className="eyebrow">Forest &amp; Flowers</p><h1>Studio Editions</h1><PrintCraft/>{access?.cart && <><ConsolidatedShipping/><StudioCart/></>}<StudioEditions title="Shop individual Studio Prints" listingLink={false} showStatus={false}/><ArtAtScale/></section>;
+  return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art/">Available Art</Link><Link to="/collections/forest-and-flowers/">Forest &amp; Flowers</Link></nav><p className="eyebrow">Forest &amp; Flowers</p><h1>Studio Editions</h1><PrintCraft/>{access?.cart && <><ConsolidatedShipping/><StudioCart/></>}<StudioEditions title="Shop individual Studio Prints" listingLink={false} showStatus={false}/><ArtAtScale/></section>;
 }
 export function StudioProduct() {
   const { productSlug } = useParams();
@@ -99,7 +99,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
   return <section className="section page studio-store studio-product">
     <nav className="studio-breadcrumbs" aria-label="Studio navigation">
       <Link to={studioBase + '/'}>Studio Editions</Link>
-      <Link to="/available-art">Available Art</Link>
+      <Link to="/available-art/">Available Art</Link>
       <Link to={edition.collection.path}>{edition.collection.title}</Link>
     </nav>
     <div className="studio-product-layout">

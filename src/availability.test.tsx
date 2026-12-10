@@ -18,7 +18,7 @@ it('lists exactly the six confirmed available paintings with dimensions, detail 
       expect(screen.queryByRole('link', {name: `View ${artwork.title}`})).toBeNull();
       continue;
     }
-    expect(screen.getByRole('link', {name: `View ${artwork.title}`}).getAttribute('href')).toBe(`/collections/${collection.slug}/${artwork.slug}`);
+    expect(screen.getByRole('link', {name: `View ${artwork.title}`}).getAttribute('href')).toBe(`/collections/${collection.slug}/${artwork.slug}/`);
     const card = screen.getByRole('heading', {name: artwork.title}).closest('article')!;
     expect(within(card).getByText(artwork.dimensions!)).toBeTruthy();
     expect(within(card).getByText(collection.name, {selector: '.eyebrow'})).toBeTruthy();

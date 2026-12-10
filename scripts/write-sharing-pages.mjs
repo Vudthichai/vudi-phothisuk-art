@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
 import { render, pages, metadata, incompleteArtwork, buildInfo } from '../.prerender/entry-server.js';
 
+import { sitemapLastModified } from './sitemap-lastmod.mjs';
+
 const site = 'https://vudiphothisukart.com';
 const template = await readFile('dist/index.html', 'utf8');
 if (!template.includes('<div id="root"></div>')) throw new Error('Static generation requires a fresh Vite build. Run npm run build.');
@@ -34,7 +36,13 @@ for (const page of pages) {
   await writePage(page.path, directory + '/index.html');
 }
 await writePage('/404/', 'dist/404.html');
-const urls = pages.map(page => `<url><loc>${site}${escape(page.path)}</loc>${[...new Map(page.images.map(image => [image.src, image])).values()].map(image => `<image:image><image:loc>${escape(new URL(image.src, site).href)}</image:loc></image:image>`).join('')}</url>`);
+const urls = pages.map(page => {
+  const modified = sitemapLastModified(page.path);
+  const lastmod = modified ? `<lastmod>${escape(modified)}</lastmod>` : '';
+  const images = [...new Map(page.images.map(image => [image.src, image])).values()];
+  const imageTags = images.map(image => `<image:image><image:loc>${escape(new URL(image.src, site).href)}</image:loc></image:image>`).join('');
+  return `<url><loc>${site}${escape(page.path)}</loc>${lastmod}${imageTags}</url>`;
+});
 await writeFile('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join('\n')}\n</urlset>\n`);
 // Search/retrieval and training policies are deliberately separate. robots.txt is not access control.
 const exclusions = 'Disallow: /dev/\nDisallow: /forest-preview/collection.json\n';

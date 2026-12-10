@@ -59,7 +59,7 @@ it.each([false,true])('keeps all three Regal links and supports keyboard scrolli
   const gallery=screen.getByRole('region', {name:'Regal paintings'});
   Object.defineProperty(gallery, 'clientWidth', {value:300});
   const scroll=vi.fn(); gallery.scrollBy=scroll;
-  expect(within(gallery).getAllByRole('link').map(a=>a.getAttribute('href'))).toEqual(['/collections/regal-collection/navy','/collections/regal-collection/carnations','/collections/regal-collection/sahara']);
+  expect(within(gallery).getAllByRole('link').map(a=>a.getAttribute('href'))).toEqual(['/collections/regal-collection/navy/','/collections/regal-collection/carnations/','/collections/regal-collection/sahara/']);
   gallery.focus(); await user.keyboard('{ArrowRight}');
   expect(scroll).toHaveBeenLastCalledWith({left:258,behavior:reduced?'auto':'smooth'});
   await user.keyboard('{ArrowLeft}');

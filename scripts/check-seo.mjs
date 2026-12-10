@@ -45,6 +45,34 @@ test('every catalog route ships meaningful HTML, unique standard metadata, socia
   }
 });
 
+test('public page links point directly to canonical routes', async () => {
+  const known = new Set(pages.map(page => site + page.path));
+  const edges = new Map();
+  for (const page of pages) {
+    const origin = site + page.path;
+    const doc = await documentFor(page);
+    assert(!doc.querySelector('meta[name="robots"][content*="noindex"]'), origin);
+    const internal = new Set();
+    for (const link of doc.querySelectorAll('a[href]')) {
+      const href = new URL(link.getAttribute('href'), origin);
+      if (href.hostname !== new URL(site).hostname && href.hostname !== 'www.vudiphothisukart.com') continue;
+      const target = href.origin + href.pathname;
+      assert(known.has(target), `${origin} links to noncanonical or unknown URL ${href.href}`);
+      internal.add(target);
+    }
+    edges.set(origin, internal);
+  }
+  const reachable = new Set();
+  const visit = url => {
+    if (reachable.has(url)) return;
+    reachable.add(url);
+    for (const target of edges.get(url)) visit(target);
+  };
+  visit(site + '/');
+  // Certificates are also discovered through their printed QR codes and sitemap.
+  for (const url of known) if (!url.startsWith(site + '/coa/')) assert(reachable.has(url), url);
+});
+
 test('XML sitemap covers exactly the canonical routes and public artwork images', async () => {
   const xml = await readFile('dist/sitemap.xml', 'utf8');
   const doc = new JSDOM(xml, { contentType: 'application/xml' }).window.document;
@@ -54,6 +82,15 @@ test('XML sitemap covers exactly the canonical routes and public artwork images'
     const url = [...doc.querySelectorAll('url')].find(n => n.firstElementChild.textContent === site + page.path);
     assert.equal(url.getElementsByTagNameNS('http://www.google.com/schemas/sitemap-image/1.1', 'image').length, new Set(page.images.map(i => i.src)).size);
   }
+  const modifications = [...doc.querySelectorAll('url')].map(url => {
+    const values = url.querySelectorAll('lastmod');
+    assert.equal(values.length, 1, url.firstElementChild.textContent);
+    const date = values[0].textContent;
+    assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(new Date(date).toISOString().slice(0, 10), date);
+    return date;
+  });
+  assert(new Set(modifications).size > 1);
   assert(!xml.includes('404.html'));
 });
 
