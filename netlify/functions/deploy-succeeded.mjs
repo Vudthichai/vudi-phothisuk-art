@@ -1,26 +1,16 @@
-import { connectLambda } from '@netlify/blobs';
 import { syncIndexNow } from '../../server/indexnow/sync.mjs';
 
-export function productionDeployId(event) {
-  try {
-    const body = JSON.parse(event.body);
-    const deploy = body.payload ?? body;
-    return deploy.context === 'production' && deploy.branch === 'main' &&
-      /^[a-f0-9]{24}$/.test(deploy.id) ? deploy.id : undefined;
-  } catch {
-    return undefined;
-  }
+export function productionDeployId(body) {
+  const deploy = body?.payload;
+  return deploy?.state === 'ready' && deploy.context === 'production' && deploy.branch === 'main' &&
+    typeof deploy.id === 'string' && /^[a-f0-9]{24}$/.test(deploy.id) ? deploy.id : undefined;
 }
 
-export const handler = async event => {
-  const deployId = productionDeployId(event);
+export default async function handler(request) {
+  const body = await request.json().catch(() => undefined);
+  const deployId = productionDeployId(body);
   if (deployId) {
-    try {
-      connectLambda(event);
-      await syncIndexNow({ expectedDeployId: deployId, approveInitial: process.env.INDEXNOW_INITIAL_SUBMISSION === 'true' });
-    } catch (error) {
-      console.error('[indexnow] deploy event:', error.message);
-    }
+    await syncIndexNow({ expectedDeployId: deployId, approveInitial: process.env.INDEXNOW_INITIAL_SUBMISSION === 'true' });
   }
-  return { statusCode: 204 };
-};
+  return new Response(null, { status: 204 });
+}

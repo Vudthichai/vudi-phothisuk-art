@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { productionDeployId } from '../netlify/functions/deploy-succeeded.mjs';
+import onDeploy, { productionDeployId } from '../netlify/functions/deploy-succeeded.mjs';
 import reconcile from '../netlify/functions/indexnow-reconcile.mjs';
 import { key, keyPath, manifestPath, origin, endpoint } from '../server/indexnow/protocol.mjs';
 import { changedPaths, syncIndexNow } from '../server/indexnow/sync.mjs';
@@ -47,11 +47,15 @@ function fixture() {
 }
 
 test('event filters previews, other branches, and malformed bodies', async () => {
-  const event = payload => ({ body: JSON.stringify({ payload }) });
-  assert.equal(productionDeployId(event({ id: first.deployId, branch: 'main', context: 'production' })), first.deployId);
-  assert.equal(productionDeployId(event({ id: first.deployId, branch: 'main', context: 'deploy-preview' })), undefined);
-  assert.equal(productionDeployId(event({ id: first.deployId, branch: 'feature', context: 'production' })), undefined);
-  assert.equal(productionDeployId({ body: '{}' }), undefined);
+  const event = overrides => ({ payload: {
+    id: first.deployId, branch: 'main', state: 'ready', context: 'production',
+    created_at: '2026-12-11T12:00:00Z', ...overrides,
+  }, site: { id: 'fixture-site', url: origin } });
+  assert.equal(productionDeployId(event()), first.deployId);
+  assert.equal(productionDeployId(event({ context: 'deploy-preview' })), undefined);
+  assert.equal(productionDeployId(event({ branch: 'feature' })), undefined);
+  assert.equal(productionDeployId(event({ state: 'building' })), undefined);
+  assert.equal(productionDeployId({}), undefined);
   assert.equal((await reconcile(null, { deploy: { context: 'deploy-preview' } })).status, 204);
 });
 
@@ -146,4 +150,81 @@ test('build publishes the plaintext key and exactly the sitemap inventory', asyn
   assert.deepEqual(Object.keys(manifest.pages).sort(), loc.sort());
   assert.equal(loc.length, 55);
   assert(Object.values(manifest.pages).every(value => /^[a-f0-9]{64}$/.test(value)));
+});
+
+test('production handlers use the SDK strong endpoint and submit 55 canonical URLs once after approval', async t => {
+  const manifest = { ...JSON.parse(await readFile('dist' + manifestPath, 'utf8')),
+    context: 'production', branch: 'main', deployId: first.deployId, commit: first.commit };
+  const oldApproval = process.env.INDEXNOW_INITIAL_SUBMISSION;
+  const oldBlobContext = process.env.NETLIFY_BLOBS_CONTEXT;
+  t.after(() => {
+    for (const [name, value] of [['INDEXNOW_INITIAL_SUBMISSION', oldApproval], ['NETLIFY_BLOBS_CONTEXT', oldBlobContext]]) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+  delete process.env.INDEXNOW_INITIAL_SUBMISSION;
+  process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify({
+    edgeURL: 'https://cached.blobs.test',
+    uncachedEdgeURL: 'https://strong.blobs.test',
+    siteID: 'fixture-site',
+    deployID: first.deployId,
+    token: 'fixture-token',
+  })).toString('base64');
+  let value, version = 0;
+  const acknowledged = [], operations = [];
+  t.mock.method(console, 'info', () => {});
+  t.mock.method(globalThis, 'fetch', async (input, options = {}) => {
+    const url = new URL(input);
+    if (url.href === origin + manifestPath) return Response.json(manifest);
+    if (url.href === origin + keyPath) return new Response(key);
+    if (url.href === endpoint) {
+      acknowledged.push(JSON.parse(options.body).urlList);
+      return new Response(null, { status: 202 });
+    }
+    assert.equal(url.origin, 'https://strong.blobs.test', 'strong reads and writes use the uncached endpoint');
+    assert(url.pathname.endsWith('/published-pages'));
+    const headers = new Headers(options.headers);
+    const etag = `"revision-${version}"`;
+    const method = options.method.toUpperCase();
+    if (method === 'GET') {
+      return value ? Response.json(value, { headers: { etag } }) : new Response(null, { status: 404 });
+    }
+    assert.equal(method, 'PUT');
+    const noneMatch = headers.get('if-none-match');
+    const match = headers.get('if-match');
+    if (noneMatch === '*' ? Boolean(value) : match !== etag) {
+      operations.push('conflict');
+      return new Response(null, { status: 412 });
+    }
+    operations.push(noneMatch === '*' ? 'create' : 'compare-and-swap');
+    value = JSON.parse(options.body);
+    return new Response(null, { status: 200, headers: { etag: `"revision-${++version}"` } });
+  });
+  const event = () => new Request(origin + '/.netlify/functions/deploy-succeeded', {
+    method: 'POST', body: JSON.stringify({
+      payload: { id: first.deployId, state: 'ready', context: 'production', branch: 'main', created_at: '2026-12-11T12:00:00Z' },
+      site: { id: 'fixture-site', url: origin },
+    }),
+  });
+  const scheduled = { deploy: { id: first.deployId, context: 'production', branch: 'main', published: true } };
+  await reconcile(null, { deploy: { ...scheduled.deploy, context: 'branch-deploy' } });
+  assert.equal(globalThis.fetch.mock.callCount(), 0);
+  assert.equal((await onDeploy(event())).status, 204);
+  assert.deepEqual(operations, ['create']);
+  assert.equal(Object.keys(value.pages).length, 55);
+  assert.equal(value.initialSubmitted, false);
+  assert.deepEqual(acknowledged, []);
+  await reconcile(null, { deploy: { context: 'production', id: first.deployId } });
+  assert.deepEqual(operations, ['create']);
+  assert.deepEqual(acknowledged, []);
+
+  process.env.INDEXNOW_INITIAL_SUBMISSION = 'true';
+  await Promise.all([onDeploy(event()), reconcile(null, scheduled)]);
+  assert(operations.includes('conflict'), 'overlapping runs should encounter an SDK conditional-write conflict');
+  assert.equal(value.initialSubmitted, true);
+  assert.deepEqual(acknowledged, [Object.keys(manifest.pages).sort().map(path => origin + path)]);
+  await reconcile(null, scheduled);
+  await onDeploy(event());
+  assert.equal(acknowledged.length, 1);
 });
