@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
 import { render, pages, metadata, incompleteArtwork, buildInfo } from '../.prerender/entry-server.js';
 
+import { indexNowRevision } from './indexnow-manifest.mjs';
+import { key, keyPath, manifestPath } from '../server/indexnow/protocol.mjs';
 import { sitemapLastModified } from './sitemap-lastmod.mjs';
 
 const site = 'https://vudiphothisukart.com';
@@ -29,11 +31,14 @@ async function writePage(path, file) {
     .replace('</head>', () => tags.join('\n') + '\n</head>')
     .replace('<div id="root"></div>', () => `<div id="root">${render(path)}</div>`);
   await writeFile(file, html);
+  return html;
 }
+const indexNowPages = {};
 for (const page of pages) {
   const directory = 'dist' + (page.path === '/' ? '' : page.path.slice(0, -1));
   await mkdir(directory, { recursive: true });
-  await writePage(page.path, directory + '/index.html');
+  const html = await writePage(page.path, directory + '/index.html');
+  indexNowPages[page.path] = indexNowRevision(html, metadata(page.path), sitemapLastModified(page.path));
 }
 await writePage('/404/', 'dist/404.html');
 const urls = pages.map(page => {
@@ -61,7 +66,14 @@ for (const page of pages) {
 }
 redirects.push('/* /404.html 404');
 await writeFile('dist/_redirects', redirects.join('\n') + '\n');
-await writeFile('dist/_headers', '/404.html\n  X-Robots-Tag: noindex\n/build-info.json\n  X-Robots-Tag: noindex\n  Cache-Control: no-cache\n');
+await writeFile('dist/_headers', '/404.html\n  X-Robots-Tag: noindex\n/build-info.json\n  X-Robots-Tag: noindex\n  Cache-Control: no-cache\n/indexnow-manifest.json\n  X-Robots-Tag: noindex\n  Cache-Control: no-store\n');
+if ((await readFile('dist' + keyPath, 'utf8')).trim() !== key) throw new Error('IndexNow verification file does not match its key.');
+await writeFile('dist' + manifestPath, JSON.stringify({
+  version: 1,
+  deployId: process.env.DEPLOY_ID ?? null,
+  ...buildInfo,
+  pages: indexNowPages,
+}) + '\n');
 await writeFile('dist/build-info.json', JSON.stringify(buildInfo, null, 2) + '\n');
 console.log(`Generated ${pages.length} public HTML pages, image sitemap, robots.txt, redirects and 404.html.`);
 for (const warning of incompleteArtwork) console.warn(`Catalog review required: ${warning}`);
