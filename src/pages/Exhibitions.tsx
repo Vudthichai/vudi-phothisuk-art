@@ -19,7 +19,7 @@ export function ExhibitionsPage() {
         <h2>A closer look at the natural world.</h2>
         <p>Forest &amp; Flowers explores the hidden beauty of the natural world through sculptural texture, layered color, and changing light.</p>
         <p>Inspired by the forests, flowers, and landscapes that surround us, the collection invites viewers to look beyond what is immediately visible. From dense woodland shadows to unexpected blooms, each painting captures moments of discovery, growth, and the quiet beauty found in nature.</p>
-        <Link className="text-link" to="/collections/forest-and-flowers">Explore Forest &amp; Flowers</Link>
+        <Link className="text-link" to="/collections/forest-and-flowers/">Explore Forest &amp; Flowers</Link>
       </div>
     </div>
     </div>

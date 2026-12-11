@@ -46,8 +46,8 @@ export function ForestCollection() {
   return <>
     {!artworkSlug && <ForestHero/>}
     <section className="private-forest section page">
-      <div className="forest-private-toolbar"><Link className="text-link" to={artworkSlug ? base : '/collections'}>{artworkSlug ? 'Back to collection' : 'All collections'}</Link></div>
-      {artworkSlug ? artwork ? <ForestArtworkEditorial key={artwork.id} artwork={artwork}/> : <div><h1>Painting not found</h1><Link to={base}>View the collection</Link></div> : <>
+      <div className="forest-private-toolbar"><Link className="text-link" to={artworkSlug ? base + '/' : '/collections/'}>{artworkSlug ? 'Back to collection' : 'All collections'}</Link></div>
+      {artworkSlug ? artwork ? <ForestArtworkEditorial key={artwork.id} artwork={artwork}/> : <div><h1>Painting not found</h1><Link to={base + '/'}>View the collection</Link></div> : <>
         <header id="forest-collection-intro" className="private-forest-intro">
           <p className="eyebrow">Collection</p>
           <h2>{data.title}</h2>
@@ -62,17 +62,17 @@ export function ForestCollection() {
         <div className="private-forest-gallery" id="forest-artworks" tabIndex={-1}>
           {data.artworks.map(art => (
             <article key={art.id} className="forest-exhibit" aria-labelledby={`forest-exhibit-${art.id}`}>
-              <Link className="forest-overview-image" to={`${base}/${art.slug}`} aria-label={`View ${art.title}`}>
+              <Link className="forest-overview-image" to={`${base}/${art.slug}/`} aria-label={`View ${art.title}`}>
                 <Photograph image={primaryForestImage(art)} sizes="(max-width: 800px) 90vw, 55vw"/>
               </Link>
               <div className="forest-overview-copy">
-                <Link to={`${base}/${art.slug}`}><h2 id={`forest-exhibit-${art.id}`}>{art.title}</h2></Link>
+                <Link to={`${base}/${art.slug}/`}><h2 id={`forest-exhibit-${art.id}`}>{art.title}</h2></Link>
                 <p>{art.dimensions ?? 'Dimensions to be confirmed'}</p>
                 <OriginalPrice artwork={art} className="forest-original-price"/>
                 {art.description.slice(0, art.id === 'mother-nature' ? 1 : 2).map(paragraph => <p className="forest-featured-excerpt" key={paragraph}><JunglekeepersText text={paragraph}/></p>)}
                 {studioEditionFor(art.id) && <StudioGiving edition={studioEditionFor(art.id)!} headingLevel="h3" includeOriginal/>}
                 <Inquiry artwork={art}/>
-                <Link className="text-link forest-artwork-link" to={`${base}/${art.slug}`}>View painting</Link>
+                <Link className="text-link forest-artwork-link" to={`${base}/${art.slug}/`}>View painting</Link>
               </div>
             </article>
           ))}
@@ -207,7 +207,7 @@ function ForestArtworkEditorial({ artwork }: { artwork: ForestArtwork }) {
         {previous && <ArtworkNeighbor artwork={previous} direction="previous"/>}
         <div className="forest-acquisition-collection">
           <p className="eyebrow">Explore the collection</p>
-          <Link to={base}>View the Full Collection</Link>
+          <Link to={base + '/'}>View the Full Collection</Link>
         </div>
         {next && <ArtworkNeighbor artwork={next} direction="next"/>}
       </nav>
@@ -220,7 +220,7 @@ function ArtworkNeighbor({ artwork, direction }: { artwork: ForestArtwork; direc
   const label = direction === 'previous' ? 'Previous artwork' : 'Next artwork';
   return <div className={`forest-acquisition-${direction}`}>
     <p className="eyebrow">{label}</p>
-    <Link className="forest-acquisition-next-link" to={`${base}/${artwork.slug}`} aria-label={`${label}: ${artwork.title}`}>
+    <Link className="forest-acquisition-next-link" to={`${base}/${artwork.slug}/`} aria-label={`${label}: ${artwork.title}`}>
       <Photograph image={{ ...primaryForestImage(artwork), alt: '' }} sizes="72px"/>
       <span>
         <span className="forest-acquisition-next-title">

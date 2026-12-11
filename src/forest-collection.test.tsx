@@ -37,7 +37,7 @@ it('opens an artwork directly without a stored session', () => {
 it('offers a return link when the artwork slug is unknown', () => {
   page(`${base}/unknown`);
   expect(screen.getByRole('heading', { name: 'Painting not found' })).toBeDefined();
-  expect(screen.getByRole('link', { name: 'View the collection' }).getAttribute('href')).toBe(base);
+  expect(screen.getByRole('link', { name: 'View the collection' }).getAttribute('href')).toBe(base + '/');
 });
 
 it('preserves ten originals, two not-for-sale exceptions and the approved photography selection',()=>{

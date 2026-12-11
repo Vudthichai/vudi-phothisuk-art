@@ -80,7 +80,7 @@ describe('The Oceans portfolio', () => {
     openOceans('/collections/oceans/dark-scales');
     expect(screen.getByText('Sold')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Inquire about/ })).toBeNull();
-    expect(screen.getByRole('link', { name: /Previous painting: Manta/ }).getAttribute('href')).toBe('/collections/oceans/manta');
+    expect(screen.getByRole('link', { name: /Previous painting: Manta/ }).getAttribute('href')).toBe('/collections/oceans/manta/');
     await user.click(screen.getByRole('link', { name: /Next painting.*Mermaid Tail/ }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Mermaid Tail');
   });
@@ -179,6 +179,6 @@ describe('homepage artwork encounter', () => {
     painting.focus();
     await user.keyboard(' ');
     expect(screen.getByAltText(/Mother Nature, complete painting/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Explore Forest & Flowers' }).getAttribute('href')).toBe('/collections/forest-and-flowers');
+    expect(screen.getByRole('link', { name: 'Explore Forest & Flowers' }).getAttribute('href')).toBe('/collections/forest-and-flowers/');
   });
 });
