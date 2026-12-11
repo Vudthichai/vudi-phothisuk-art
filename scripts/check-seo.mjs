@@ -94,6 +94,90 @@ test('XML sitemap covers exactly the canonical routes and public artwork images'
   assert(!xml.includes('404.html'));
 });
 
+test('image sitemap agrees with rendered images, schema and public asset bytes', async () => {
+  const xml = new JSDOM(await readFile('dist/sitemap.xml', 'utf8'), { contentType: 'application/xml' }).window.document;
+  const imageNamespace = 'http://www.google.com/schemas/sitemap-image/1.1';
+  const expected = new Map([
+    ['/', 2],
+    ['/available-art/', 20],
+    ['/studio-editions/', 7],
+    ['/collections/forest-and-flowers/', 16],
+  ]);
+  for (const entry of xml.querySelectorAll('url')) {
+    const url = entry.querySelector('loc').textContent;
+    const path = new URL(url).pathname;
+    const doc = await documentFor({ path });
+    const graph = JSON.parse(doc.querySelector('#page-schema').textContent)['@graph'];
+    const rendered = new Set([...doc.querySelectorAll('main img[src]')].map(img => new URL(img.getAttribute('src'), url).href));
+    const variants = graph.flatMap(node => node.hasVariant ?? []);
+    const schemaImages = new Set([...graph, ...variants].flatMap(node => node.image ?? []));
+    const images = [...entry.getElementsByTagNameNS(imageNamespace, 'loc')].map(node => node.textContent);
+    if (expected.has(path)) assert.equal(images.length, expected.get(path), path);
+    if (path === '/') assert(images.includes(new URL(doc.querySelector('.mother-nature-detail').getAttribute('src'), url).href));
+    if (path === '/available-art/') {
+      for (const img of doc.querySelectorAll('.available-image img')) assert(images.includes(new URL(img.getAttribute('src'), url).href));
+    }
+    for (const image of schemaImages) {
+      assert(images.includes(image), `${path} schema image absent from sitemap: ${image}`);
+    }
+    for (const image of images) {
+      assert.equal(new URL(image).origin, site);
+      assert(rendered.has(image) || schemaImages.has(image), `${path} has an undiscoverable image ${image}`);
+      const bytes = await readFile('dist' + new URL(image).pathname);
+      assert.equal(bytes.subarray(0, 4).toString(), 'RIFF', image);
+      assert.equal(bytes.subarray(8, 12).toString(), 'WEBP', image);
+    }
+  }
+  const signature = await readFile('dist/brand/vudi-signature.png');
+  assert.deepEqual([...signature.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+});
+
+test('original attribution, dimensions and public prices match independent source records', async () => {
+  for (const [collection, file] of [
+    ['forest-and-flowers', 'public/forest-preview/collection.json'],
+    ['oceans', 'src/oceans.json'],
+    ['regal-collection', 'src/regal.json'],
+  ]) {
+    const { artworks } = JSON.parse(await readFile(file, 'utf8'));
+    for (const art of artworks) {
+      const path = `/collections/${collection}/${art.slug}/`;
+      const doc = await documentFor({ path });
+      const graph = JSON.parse(doc.querySelector('#page-schema').textContent)['@graph'];
+      const artwork = graph.find(node => node['@type'] === 'VisualArtwork');
+      const artist = graph.find(node => node['@id'] === artwork.creator['@id']);
+      assert.equal(artist.name, 'Vudi Phothisuk', path);
+      assert.equal(doc.querySelector('h1').textContent, art.title, path);
+      assert.equal(artwork.name, art.title, path);
+      assert.equal(artwork.size, art.dimensions, path);
+      assert(doc.querySelector('main').textContent.includes(art.dimensions), path);
+      const hero = [...doc.querySelectorAll('main img[alt]')].find(img => new URL(img.getAttribute('src'), site).href === artwork.image && img.alt);
+      assert(hero?.closest('figure')?.querySelector('figcaption')?.textContent.includes(`${art.title} by Vudi Phothisuk`), path);
+      const price = doc.querySelector('.original-retail-price, .forest-original-price')?.textContent;
+      const expected = art.priceUsd === undefined || !['available', 'provisional'].includes(art.availability) ? undefined : '$' + art.priceUsd.toLocaleString('en-US');
+      assert.equal(price, expected, path);
+    }
+  }
+});
+
+test('giving terms match rendered copy, structured descriptions and social metadata', async () => {
+  const rates = JSON.parse(await readFile('src/studio/donation-rates.json', 'utf8'));
+  for (const [path, rate, beneficiary] of [
+    ['/collections/forest-and-flowers/a-forest-forgotten/', rates['a-forest-forgotten'], 'Junglekeepers'],
+    ['/studio-editions/a-forest-forgotten/', rates['a-forest-forgotten'], 'Junglekeepers'],
+    ['/studio-editions/75-leaves/', rates['75-leaves'], 'a veterans foundation'],
+  ]) {
+    const doc = await documentFor({ path });
+    const graph = JSON.parse(doc.querySelector('#page-schema').textContent)['@graph'];
+    for (const copy of [doc.querySelector('main').textContent, doc.querySelector('meta[name=description]').content,
+      doc.querySelector('meta[property="og:description"]').content,
+      graph.find(node => ['VisualArtwork', 'ProductGroup'].includes(node['@type'])).description]) {
+      assert(copy.includes(`${rate}% of profits`) && copy.includes(beneficiary), path);
+    }
+  }
+  const original = await documentFor({ path: '/collections/forest-and-flowers/75-leaves/' });
+  assert.doesNotMatch(original.querySelector('meta[name=description]').content, /75% of profits/);
+});
+
 test('crawler policy distinguishes search from training without blocking live artwork images', async () => {
   const robots = await readFile('dist/robots.txt', 'utf8');
   const groups = robots.split(/\n\s*\n/);
@@ -106,6 +190,10 @@ test('crawler policy distinguishes search from training without blocking live ar
 test('legacy redirects use recorded source URLs and unknown routes have a noindex 404 document', async () => {
   const redirects = await readFile('dist/_redirects', 'utf8');
   for (const page of pages.filter(p => p.legacy)) assert(redirects.includes(`${page.legacy} ${page.path} 301!`));
+  for (const path of ['/home', '/home/']) assert(redirects.includes(`${path} / 301!\n`));
+  for (const path of ['/inquire', '/inquire/']) assert(redirects.includes(`${path} /about/#artist-contact 301!\n`));
+  assert(!/^\/cart\/?\s/m.test(redirects));
+  assert((await documentFor({ path: '/about/' })).getElementById('artist-contact'));
   assert(redirects.endsWith('/* /404.html 404\n'));
   assert(!redirects.includes('/index.html 200'));
   const doc = dom(await readFile('dist/404.html', 'utf8'));
@@ -185,5 +273,25 @@ test('initial collection pages separate individual shopping links from collectio
       assert.doesNotMatch(link.closest('article').textContent, /coming soon/i);
     }
     assert.doesNotMatch(section.querySelector('.studio-bundle').textContent, /coming soon/i);
+  }
+});
+
+test('Studio print and bundle offers agree with the commerce price catalog', async () => {
+  const catalog = JSON.parse(await readFile('server/commerce/studio-catalog.json', 'utf8'));
+  for (const path of ['/studio-editions/', ...pages.filter(p => /^\/studio-editions\/[^/]+\/$/.test(p.path)).map(p => p.path)]) {
+    const doc = await documentFor({ path });
+    const graph = JSON.parse(doc.querySelector('#page-schema').textContent)['@graph'];
+    const group = graph.find(node => node['@type'] === 'ProductGroup');
+    const bundle = path === '/studio-editions/';
+    const choices = bundle ? doc.querySelector('.studio-bundle-sizes') : doc.querySelector('.studio-size-options');
+    const display = choices ?? doc.querySelector('.studio-product-copy');
+    for (const variant of group.hasVariant) {
+      assert(display.textContent.includes(variant.size), path);
+      const size = variant.sku.match(/(\d+x\d+)$/)?.[1];
+      assert.equal(variant.offers.price, ((bundle ? catalog.bundlePrices : catalog.prices)[size] / 100).toFixed(2), path);
+      assert.equal(variant.offers.priceCurrency, 'USD', path);
+    }
+    const defaultPrice = doc.querySelector(bundle ? '.studio-bundle .studio-price' : '.studio-product-price').textContent;
+    assert.equal(defaultPrice, '$' + Number(group.hasVariant[0].offers.price), path);
   }
 });
