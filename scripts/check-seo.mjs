@@ -295,3 +295,22 @@ test('Studio print and bundle offers agree with the commerce price catalog', asy
     assert.equal(defaultPrice, '$' + Number(group.hasVariant[0].offers.price), path);
   }
 });
+
+test('confirmed Forest & Flowers sizes reach original pages, certificates, and share metadata', async () => {
+  const dimensions = '30 × 40 in.';
+  for (const [slug, price] of [['ethereal-bloom', '$7,000'], ['moss-and-mushrooms', '$5,000']]) {
+    for (const prefix of ['/collections/forest-and-flowers/', '/coa/forest-and-flowers/']) {
+      const isCertificate = prefix.startsWith('/coa/');
+      const path = prefix + slug + (isCertificate ? '/original/' : '/');
+      const doc = await documentFor({ path });
+      assert(doc.querySelector('main').textContent.includes(dimensions), path);
+      const graph = JSON.parse(doc.querySelector('#page-schema').textContent)['@graph'];
+      const node = graph.find(n => n['@type'] === (isCertificate ? 'CreativeWork' : 'VisualArtwork'));
+      assert(isCertificate ? node.description.includes(dimensions) : node.size === dimensions, path);
+      for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
+        assert(doc.querySelector(selector).content.includes(dimensions), `${path} ${selector}`);
+      }
+      if (!isCertificate) assert.equal(doc.querySelector('.forest-original-price').textContent, price);
+    }
+  }
+});

@@ -73,7 +73,7 @@ for (const collection of collections) {
       image: absolute(art.image.src), ...(description ? { description } : {}),
       ...(art.medium ? { artMedium: art.medium } : {}), ...(art.dimensions ? { size: art.dimensions } : {}) };
     items.push({ '@type': 'ListItem', position: items.length + 1, item: { '@id': artwork['@id'], '@type': 'VisualArtwork', name: art.title, url, image: artwork.image } });
-    pages.push(page(path, `${art.title} | ${collection.name}`, [art.description?.[0] ?? art.title, giving].filter(Boolean).join(' '), {
+    pages.push(page(path, `${art.title} | ${collection.name}`, [art.dimensions ? `${art.title} by Vudi Phothisuk, ${art.dimensions}` : undefined, art.description?.[0] ?? art.title, giving].filter(Boolean).join(' '), {
       images: [art.image], graph: [artwork], legacy: art.sourceUrl ? new URL(art.sourceUrl).pathname : undefined,
     }));
   }
@@ -135,11 +135,12 @@ for (const record of certificateRecords) {
   const art = forestCollection.artworks.find(art => art.id === record.artworkId)!;
   const image = primaryForestImage(art);
   const designation = record.designation === 'original' ? 'Original · 1 of 1' : 'Collector’s Edition · Limited Edition of 20';
-  pages.push(page(record.path, `${art.title} — ${designation} — Digital Certificate`,
-    `Digital reference record for ${art.title} by Vudi Phothisuk, Forest & Flowers — 2026. ${designation}. Certificate reference: ${record.reference}.`, {
+  const dimensions = record.designation === 'original' ? ` Dimensions: ${record.dimensions}` : '';
+  const description = `Digital reference record for ${art.title} by Vudi Phothisuk, Forest & Flowers — 2026. ${designation}.${dimensions} Certificate reference: ${record.reference}.`;
+  pages.push(page(record.path, `${art.title} — ${designation} — Digital Certificate`, description, {
       images: [{ src: image.variants.at(-1)!.src, alt: image.alt }],
       sharingPreviewPath: `/collections/forest-and-flowers/${art.slug}`,
-      graph: [{ '@type': 'CreativeWork', '@id': absolute(record.path) + '#certificate', url: absolute(record.path), name: `${art.title} — digital certificate reference`, creator: artistRef, identifier: record.reference, isBasedOn: { '@id': absolute(`/collections/forest-and-flowers/${art.slug}/`) + '#artwork' } }],
+      graph: [{ '@type': 'CreativeWork', '@id': absolute(record.path) + '#certificate', url: absolute(record.path), name: `${art.title} — digital certificate reference`, ...(dimensions ? { description } : {}), creator: artistRef, identifier: record.reference, isBasedOn: { '@id': absolute(`/collections/forest-and-flowers/${art.slug}/`) + '#artwork' } }],
     }));
 }
 const collectionPages = pages.filter(p => /^\/collections\/[^/]+\/$/.test(p.path));

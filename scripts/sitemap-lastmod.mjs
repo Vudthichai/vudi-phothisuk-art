@@ -38,8 +38,8 @@ const dates = new Map([
 export function sitemapLastModified(path) {
   const date = dates.get(path);
   if (date && (path === '/' || /^\/collections\/[^/]+\/[^/]+\/$/.test(path) ||
-      path === studio + '75-leaves/' || path === studio + 'a-forest-forgotten/')) {
-    return '2026-12-11'; // Visible artwork attribution and giving descriptions.
+      (path.startsWith(coa) && path.endsWith('/original/')) || path === studio + '75-leaves/' || path === studio + 'a-forest-forgotten/')) {
+    return '2026-12-11'; // Artwork attribution, dimensions, and giving descriptions.
   }
   return date;
 }
