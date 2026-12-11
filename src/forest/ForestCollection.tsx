@@ -138,7 +138,7 @@ function ForestArtworkEditorial({ artwork }: { artwork: ForestArtwork }) {
           <Photograph image={hero} eager sizes="(max-width: 600px) 100vw, (max-width: 800px) 86vw, 56vw"/>
         </button>
         <figcaption className="forest-editorial-hero-caption">
-          <span>Full composition</span>
+          <span><cite>{artwork.title}</cite> by Vudi Phothisuk · Full composition</span>
           <button className="text-link forest-enlarge-link" type="button" onClick={() => setOpenPhoto(artwork.images.indexOf(hero))}>Enlarge artwork</button>
           <span className="forest-editorial-mobile-hint" aria-hidden="true">Tap the photograph to enlarge</span>
         </figcaption>

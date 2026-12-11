@@ -19,7 +19,7 @@ were captured or invented. Availability should be reconfirmed before launch.
 
 Individual artwork routes live under `/collections/oceans/<artwork-slug>`.
 The panoramic artwork called The Oceans remains distinct from the collection.
-Old Squarespace paths remain in `sourceUrl`; redirects await the launch plan.
+Old Squarespace paths remain in `sourceUrl` and generate permanent redirects to the canonical artwork pages.
 
 Historical source descriptions remain on the inventory branch; this import does
 not overwrite those records. Unverified numerical/scientific assertions were

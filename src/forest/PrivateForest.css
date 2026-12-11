@@ -78,7 +78,8 @@
   .forest-editorial-title > .forest-editorial-mobile-medium { display: block; font-size: .875rem; line-height: 1.5; margin-bottom: 16px; max-width: 34ch; }
   .forest-editorial-hero, .forest-editorial-finale { margin-inline: -7vw; }
   .forest-editorial-hero .forest-editorial-hero-caption { display: block; }
-  .forest-editorial-hero-caption > :not(.forest-editorial-mobile-hint), .forest-editorial-desktop-facts { display: none; }
+  .forest-editorial-hero-caption > button, .forest-editorial-desktop-facts { display: none; }
+  .forest-editorial-hero-caption > span:first-child { display: block; }
   .forest-editorial-mobile-hint {
     display: block;
     color: #536658;

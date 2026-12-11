@@ -1,4 +1,5 @@
-import { studioPrimaryImage } from '../studio/gallery';
+import { contributionStatement, contributionSummary, studioContributions } from '../studio/contributions';
+import { studioGallery, studioPrimaryImage } from '../studio/gallery';
 import { collections, informationPages } from '../data';
 import { forestCollection } from '../forest/collection';
 import { primaryForestImage } from '../forest/types';
@@ -18,10 +19,28 @@ export type SeoPage = {
 };
 const title = (name: string) => `${name} | Vudi Phothisuk Art`;
 const page = (path: string, name: string, description: string, extra: Partial<SeoPage> = {}): SeoPage => ({ path: canonicalPath(path), title: title(name), description, images: [], graph: [], ...extra });
+const forestImage = (art: (typeof forestCollection.artworks)[number]) => {
+  const image = primaryForestImage(art);
+  return { src: image.variants.at(-1)!.src, alt: image.alt };
+};
+const printImages = studioEditions.map(edition => {
+  const image = studioPrimaryImage(edition);
+  return { src: image.variants.at(-1)!.src, alt: image.alt };
+});
+const bundleImages = studioCollectionBundle.options.map(({ galleryWallImage }) => ({
+  src: galleryWallImage.variants.at(-1)!.src, alt: galleryWallImage.alt,
+}));
+const motherNature = forestCollection.artworks.find(art => art.id === 'mother-nature')!;
+const availableImages = [
+  ...forestCollection.artworks.filter(art => art.availability !== 'not-for-sale').map(forestImage),
+  ...collections.flatMap(collection => collection.artworks.filter(art => art.availability === 'available').map(art => art.image)),
+  ...printImages,
+  bundleImages[0],
+];
 export const pages: SeoPage[] = [
-  page('/', 'Home', 'Make some art today. Explore dimensional mixed-media paintings and the stories behind the work of Vudi Phothisuk.'),
+  page('/', 'Home', 'Make some art today. Explore dimensional mixed-media paintings and the stories behind the work of Vudi Phothisuk.', { images: [forestImage(motherNature), { src: '/artworks/forest/mother-nature-home-intro-img-7873-1800.webp', alt: 'Detail of Mother Nature by Vudi Phothisuk' }] }),
   page('/collections', 'Collections', 'Explore the collections of Vudi Phothisuk Art.'),
-  page('/available-art', informationPages['available-art'].title, 'Explore original paintings and shop individual made-to-order Studio Prints by Vudi Phothisuk.'),
+  page('/available-art', informationPages['available-art'].title, 'Explore original paintings and shop individual made-to-order Studio Prints by Vudi Phothisuk.', { images: availableImages }),
   page('/about', 'About', 'Meet Vudi Phothisuk, explore his sculptural mixed-media process, and get in touch about artwork, commissions, or exhibitions.', { legacy:'/contact' }),
   page('/exhibitions', 'Forest & Flowers — Exhibitions', informationPages.exhibitions.description, { graph: [{
     '@type': 'ExhibitionEvent', '@id': `${site}/exhibitions/#event`, name: 'Forest & Flowers',
@@ -38,9 +57,9 @@ for (const collection of collections) {
   const works = forest ? forestCollection.artworks.map(art => {
     const image = primaryForestImage(art);
     return { slug: art.slug, title: art.title, description: art.description, dimensions: art.dimensions, medium: art.medium,
-      image: { src: image.variants[image.variants.length - 1].src, alt: image.alt }, sourceUrl: undefined,
+      giving: studioContributions[art.id], image: { src: image.variants[image.variants.length - 1].src, alt: image.alt }, sourceUrl: undefined,
       provisional: art.copyStatus === 'provisional', availabilityUnconfirmed: art.availability === 'provisional' };
-  }) : collection.artworks.map(art => ({ ...art, provisional: false, availabilityUnconfirmed: false }));
+  }) : collection.artworks.map(art => ({ ...art, giving: undefined, provisional: false, availabilityUnconfirmed: false }));
   const items: Node[] = [];
   for (const art of works) {
     const path = canonicalPath(`${base}/${art.slug}`);
@@ -48,15 +67,17 @@ for (const collection of collections) {
     if (!art.dimensions || !art.medium || art.provisional || art.availabilityUnconfirmed) {
       incompleteArtwork.push(`${art.title}: ${[!art.dimensions && 'dimensions missing', !art.medium && 'medium missing', art.provisional && 'copy provisional', art.availabilityUnconfirmed && 'availability unconfirmed'].filter(Boolean).join(', ')}`);
     }
+    const giving = art.giving?.appliesTo.includes('original') ? contributionStatement(art.giving, true) : '';
+    const description = [art.provisional ? undefined : art.description?.join('\n\n'), giving].filter(Boolean).join(' ');
     const artwork: Node = { '@type': 'VisualArtwork', '@id': url + '#artwork', name: art.title, url, creator: artistRef,
-      image: absolute(art.image.src), ...(art.description?.length && !art.provisional ? { description: art.description.join('\n\n') } : {}),
+      image: absolute(art.image.src), ...(description ? { description } : {}),
       ...(art.medium ? { artMedium: art.medium } : {}), ...(art.dimensions ? { size: art.dimensions } : {}) };
     items.push({ '@type': 'ListItem', position: items.length + 1, item: { '@id': artwork['@id'], '@type': 'VisualArtwork', name: art.title, url, image: artwork.image } });
-    pages.push(page(path, `${art.title} | ${collection.name}`, art.description?.[0] ?? art.title, {
+    pages.push(page(path, `${art.title} | ${collection.name}`, [art.dimensions ? `${art.title} by Vudi Phothisuk, ${art.dimensions}` : undefined, art.description?.[0] ?? art.title, giving].filter(Boolean).join(' '), {
       images: [art.image], graph: [artwork], legacy: art.sourceUrl ? new URL(art.sourceUrl).pathname : undefined,
     }));
   }
-  pages.push(page(base, collection.name, forest ? 'Explore Vudi Phothisuk’s Forest & Flowers originals and shop individual made-to-order Studio Prints online.' : collection.summary, { images: works.map(art => art.image), graph: [{
+  pages.push(page(base, collection.name, forest ? 'Explore Vudi Phothisuk’s Forest & Flowers originals and shop individual made-to-order Studio Prints online.' : collection.summary, { images: [...works.map(art => art.image), ...(forest ? [...printImages, bundleImages[0]] : [])], graph: [{
     '@type': 'CollectionPage', '@id': absolute(canonicalPath(base)) + '#webpage', url: absolute(canonicalPath(base)), name: collection.name,
     mainEntity: { '@type': 'ItemList', itemListElement: items },
   }] }));
@@ -68,12 +89,12 @@ for (const edition of studioEditions) {
   const image = { src: photo.variants.at(-1)!.src, alt: photo.alt };
   const path = studioProductPath(edition);
   const url = absolute(path);
-  const description = `${art.title}, an unsigned, open-edition Studio Print by Vudi Phothisuk. ${studioSizes.map(size => `${size.label} at ${studioPrice(size.priceCents)}`).join(' or ')}. Made to order.`;
+  const description = `${art.title}, an unsigned, open-edition Studio Print by Vudi Phothisuk. ${studioSizes.map(size => `${size.label} at ${studioPrice(size.priceCents)}`).join(' or ')}. Made to order.${edition.contribution ? ` ${contributionSummary(edition.contribution)}` : ''}`;
   const groupId = url + '#print';
   const brand = { '@type': 'Brand', name: 'Vudi Phothisuk Art' };
   const source = { '@id': absolute(studioOriginalPath(edition)) + '#artwork' };
   pages.push(page(path, `${art.title} — Studio Print`, description, {
-    images: [image], graph: [{
+    images: [image, ...studioGallery(edition).map(view => ({ src: view.image.variants.at(-1)!.src, alt: view.image.alt }))], graph: [{
       '@type': 'ProductGroup', '@id': groupId, productGroupID: edition.artworkId,
       name: art.title + ' — Studio Print', url, description, image: absolute(image.src), brand,
       category: studioEditionTerms.description,
@@ -93,13 +114,9 @@ for (const edition of studioEditions) {
   printItems.push({'@type':'ListItem',position:printItems.length+1,name:art.title,url});
 }
 const studioUrl = absolute(studioBase + '/');
-const collectionImages = studioEditions.map(edition => {
-  const image = studioPrimaryImage(edition);
-  return { src: image.variants.at(-1)!.src, alt: image.alt };
-});
 const bundleDescription = 'Five unsigned, open-edition, unframed Studio Prints by Vudi Phothisuk. Each collection contains one of each Forest & Flowers Studio Print in the selected size.';
 pages.push(page(studioBase, 'Forest & Flowers — Studio Editions', 'Shop five individual Forest & Flowers Studio Prints by Vudi Phothisuk. Explore the Complete Studio Collection with all five artworks in one size.', {
-  images: collectionImages,
+  images: [...printImages, ...bundleImages],
   graph: [
     { '@type': 'CollectionPage', '@id': studioUrl + '#webpage', url: studioUrl, name: 'Studio Editions', mainEntity: { '@type': 'ItemList', itemListElement: printItems } },
     { '@type': 'ProductGroup', '@id': studioUrl + '#studio-bundle-title', url: studioUrl + '#studio-bundle-title',
@@ -118,11 +135,12 @@ for (const record of certificateRecords) {
   const art = forestCollection.artworks.find(art => art.id === record.artworkId)!;
   const image = primaryForestImage(art);
   const designation = record.designation === 'original' ? 'Original · 1 of 1' : 'Collector’s Edition · Limited Edition of 20';
-  pages.push(page(record.path, `${art.title} — ${designation} — Digital Certificate`,
-    `Digital reference record for ${art.title} by Vudi Phothisuk, Forest & Flowers — 2026. ${designation}. Certificate reference: ${record.reference}.`, {
+  const dimensions = record.designation === 'original' ? ` Dimensions: ${record.dimensions}` : '';
+  const description = `Digital reference record for ${art.title} by Vudi Phothisuk, Forest & Flowers — 2026. ${designation}.${dimensions} Certificate reference: ${record.reference}.`;
+  pages.push(page(record.path, `${art.title} — ${designation} — Digital Certificate`, description, {
       images: [{ src: image.variants.at(-1)!.src, alt: image.alt }],
       sharingPreviewPath: `/collections/forest-and-flowers/${art.slug}`,
-      graph: [{ '@type': 'CreativeWork', '@id': absolute(record.path) + '#certificate', url: absolute(record.path), name: `${art.title} — digital certificate reference`, creator: artistRef, identifier: record.reference, isBasedOn: { '@id': absolute(`/collections/forest-and-flowers/${art.slug}/`) + '#artwork' } }],
+      graph: [{ '@type': 'CreativeWork', '@id': absolute(record.path) + '#certificate', url: absolute(record.path), name: `${art.title} — digital certificate reference`, ...(dimensions ? { description } : {}), creator: artistRef, identifier: record.reference, isBasedOn: { '@id': absolute(`/collections/forest-and-flowers/${art.slug}/`) + '#artwork' } }],
     }));
 }
 const collectionPages = pages.filter(p => /^\/collections\/[^/]+\/$/.test(p.path));

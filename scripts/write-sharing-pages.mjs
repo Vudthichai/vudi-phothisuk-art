@@ -54,7 +54,10 @@ const exclusions = 'Disallow: /dev/\nDisallow: /forest-preview/collection.json\n
 const search = ['Googlebot', 'Googlebot-Image', 'bingbot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Perplexity-User', 'Claude-SearchBot', 'Claude-User'];
 const training = ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'cohere-ai', 'Bytespider', 'Applebot-Extended', 'Amazonbot'];
 await writeFile('dist/robots.txt', `# Public search and user-directed retrieval; named training crawlers blocked.\nUser-agent: *\nAllow: /\n${exclusions}\n${search.map(bot => `User-agent: ${bot}`).join('\n')}\nAllow: /\n${exclusions}\n${training.map(bot => `User-agent: ${bot}`).join('\n')}\nDisallow: /\n\nSitemap: ${site}/sitemap.xml\n`);
-const redirects = [];
+const redirects = [
+  '/home / 301!', '/home/ / 301!',
+  '/inquire /about/#artist-contact 301!', '/inquire/ /about/#artist-contact 301!',
+]; // The old cart has no equivalent while the Studio cart is disabled.
 for (const page of pages) {
   if (page.legacy) {
     if (pages.some(p => p.path === page.legacy + '/')) throw new Error(`Legacy collision: ${page.legacy}`);

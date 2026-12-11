@@ -36,5 +36,10 @@ const dates = new Map([
 ]);
 
 export function sitemapLastModified(path) {
-  return dates.get(path);
+  const date = dates.get(path);
+  if (date && (path === '/' || /^\/collections\/[^/]+\/[^/]+\/$/.test(path) ||
+      (path.startsWith(coa) && path.endsWith('/original/')) || path === studio + '75-leaves/' || path === studio + 'a-forest-forgotten/')) {
+    return '2026-12-11'; // Artwork attribution, dimensions, and giving descriptions.
+  }
+  return date;
 }

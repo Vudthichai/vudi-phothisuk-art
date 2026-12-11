@@ -25,7 +25,13 @@ for (const page of pages) {
     assert.equal((await fetch(new URL(alias, base))).status, 200, alias);
   }
 }
-for (const path of ['/unknown-seo-check', '/unknown-seo-check/deep/path', '/missing-seo-image.webp']) {
+for (const [alias, target] of [['/home', '/'], ['/home/', '/'], ['/inquire', '/about/#artist-contact'], ['/inquire/', '/about/#artist-contact']]) {
+  const response = await get(alias);
+  assert.equal(response.status, 301, alias);
+  assert.equal(new URL(response.headers.get('location'), base).href, new URL(target, base).href, alias);
+  assert.equal((await fetch(new URL(alias, base))).status, 200, alias);
+}
+for (const path of ['/cart', '/cart/', '/unknown-seo-check', '/unknown-seo-check/deep/path', '/missing-seo-image.webp']) {
   const response = await get(path);
   assert.equal(response.status, 404, path);
   const html = await response.text();
@@ -49,7 +55,7 @@ for (const [path, type] of [['/sitemap.xml', 'xml'], ['/robots.txt', 'text/plain
     for (const bot of ['GPTBot', 'ClaudeBot', 'Google-Extended']) assert(/^Disallow: \/$/m.test(groups.find(g => g.includes('User-agent: ' + bot + '\n'))));
   }
 }
-console.log(`HTTP checks passed: ${pages.length} public routes, slash variants, 32 legacy aliases, 3 unknown URLs, sitemap and robots.`);
+console.log(`HTTP checks passed: ${pages.length} public routes, slash variants, legacy aliases, retired cart, unknown URLs, sitemap and robots.`);
 
 const build = await get('/build-info.json');
 assert.equal(build.status, 200);

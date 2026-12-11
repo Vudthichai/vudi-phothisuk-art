@@ -27,6 +27,6 @@ export function MotherNature() {
         {sequence > 0 && fullReady && <ForestDecorations scene="reveal" key={sequence}/>}
       </span>
     </button>
-    <figcaption><span aria-live="polite"><em>Mother Nature — {fullVisible ? 'Full painting' : 'Detail'}</em><small>Forest &amp; Flowers{whole && !fullReady ? ' · Loading full painting…' : ''}</small></span><button type="button" aria-pressed={whole} onClick={() => show(!whole)}>{whole ? 'Return to detail' : 'View full painting'}</button></figcaption>
+    <figcaption><span aria-live="polite"><em>Mother Nature — {fullVisible ? 'Full painting' : 'Detail'}</em><small>Vudi Phothisuk · Forest &amp; Flowers{whole && !fullReady ? ' · Loading full painting…' : ''}</small></span><button type="button" aria-pressed={whole} onClick={() => show(!whole)}>{whole ? 'Return to detail' : 'View full painting'}</button></figcaption>
   </figure>;
 }
