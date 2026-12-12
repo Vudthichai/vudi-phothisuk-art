@@ -289,3 +289,24 @@ The cart charges $12.85 once only when Prodigi confirms the exact SKU totals in 
 An operator prepares a paid cart with the existing authenticated `prepare-dashboard` action. Include `confirm: "prepare-dashboard-fulfillment"`, `confirmFunds: "verified-available-funds"`, and `availableFundsCents` verified independently. Verify the draft in Prodigi before manual submission. After shipping or completion, use `reconcile-cart` with `confirm: "reconcile-settled-cart"`, `settledSquareFeeCents`, `finalSupplierInvoiceCents`, and `actualLineCosts` in the saved cart line order (artwork ID and then size), as integer cents. Include all landed supplier charges in the invoice total. Shared costs and the settled processing fee are allocated deterministically and donations are recalculated on realized contribution.
 
 The product page describes the confirmed 240gsm lustre stock and unframed presentation. Confirm these SKUs' ink set, printing method and rolled packaging by destination and package size before adding those claims.
+
+### Regal Studio Print master staging
+
+The supplier mappings for Sahara, Navy, and Carnations are recorded in
+`server/commerce/regal-pending-masters.json`. Each 4,687 × 6,249 JPEG is
+used for 9 × 12 (`GLOBAL-PAP-9X12`) and 12 × 16 (`GLOBAL-PAP-12X16`).
+Use the supplied JPEGs byte for byte. The storefront WebPs are display
+derivatives only.
+
+From the checkout of the Regal review branch, set `NETLIFY_SITE_ID` to the
+production site's Project ID and provide `NETLIFY_AUTH_TOKEN` through a private
+shell prompt. Run:
+
+```sh
+node scripts/upload-studio-masters.mjs "/absolute/path/to/private/Regal JPEGs" --regal
+```
+
+The uploader verifies all three files before writing, stores by artwork and
+checksum in the existing private Blob store, and reads each file back to verify
+the stored bytes. The pending manifest is separate from the live artwork registry
+and checkout allowlist. Uploading these files alone cannot open checkout.

@@ -91,12 +91,12 @@ for (const edition of allPrintEditions) {
   const image = { src: photo.variants.at(-1)!.src, alt: photo.alt };
   const path = studioProductPath(edition);
   const url = absolute(path);
-  const description = `${art.title}, an unsigned, open-edition Studio Print by Vudi Phothisuk. ${studioSizes.map(size => `${size.label} at ${studioPrice(size.priceCents)}`).join(' or ')}. ${edition.originalPreview ? 'Online ordering is currently unavailable.' : 'Made to order.'}${edition.contribution ? ` ${contributionSummary(edition.contribution)}` : ''}`;
+  const description = `${art.title}, an unsigned, open-edition Studio Print by Vudi Phothisuk. ${studioSizes.map(size => `${size.label} at ${studioPrice(size.priceCents)}`).join(' or ')}. ${edition.pendingPrintPreview ? 'Online ordering is currently unavailable.' : 'Made to order.'}${edition.contribution ? ` ${contributionSummary(edition.contribution)}` : ''}`;
   const groupId = url + '#print';
   const brand = { '@type': 'Brand', name: 'Vudi Phothisuk Art' };
   const source = { '@id': absolute(studioOriginalPath(edition)) + '#artwork' };
   pages.push(page(path, `${art.title} — Studio Print`, description, {
-    ...(edition.originalPreview && { sharingPreviewPath: studioOriginalPath(edition).slice(0, -1) }),
+    ...(edition.pendingPrintPreview && { sharingPreviewPath: studioOriginalPath(edition).slice(0, -1) }),
     images: [image, ...studioGallery(edition).map(view => ({ src: view.image.variants.at(-1)!.src, alt: view.image.alt }))], graph: [{
       '@type': 'ProductGroup', '@id': groupId, productGroupID: edition.artworkId,
       name: art.title + ' — Studio Print', url, description, image: absolute(image.src), brand,
@@ -110,7 +110,7 @@ for (const edition of allPrintEditions) {
         height: { '@type': 'QuantitativeValue', value: size.height, unitCode: 'INH' },
         isVariantOf: { '@id': groupId }, isRelatedTo: source,
         // Offer the published price without asserting that live checkout is open.
-        ...(!edition.originalPreview && { offers: { '@type': 'Offer', url, price: (size.priceCents / 100).toFixed(2), priceCurrency: 'USD', description: studioEditionTerms.status + '.' } }),
+        ...(!edition.pendingPrintPreview && { offers: { '@type': 'Offer', url, price: (size.priceCents / 100).toFixed(2), priceCurrency: 'USD', description: studioEditionTerms.status + '.' } }),
       })),
     }],
   }));

@@ -1,5 +1,6 @@
 import { forestCollection } from '../forest/collection';
 import regal from '../regal.json';
+import regalPrintPreviews from './regal-print-previews.json';
 import type { ForestArtwork, ForestImage } from '../forest/types';
 import { studioContributions, type ContributionIntention } from './contributions';
 import catalog from '../../server/commerce/studio-catalog.json';
@@ -34,7 +35,7 @@ export type StudioEdition = {
   artworkId: string;
   collection: StudioPrintCollection;
   contribution?: ContributionIntention;
-  originalPreview?: ForestImage;
+  pendingPrintPreview?: ForestImage;
 };
 export const studioEditions: readonly StudioEdition[] = [
   { id: 'studio-mother-nature', artworkId: 'mother-nature', collection: forestPrintCollection },
@@ -49,20 +50,10 @@ const regalPrintCollection: StudioPrintCollection = {
     availability: artwork.availability === 'sold' ? 'not-for-sale' : 'provisional', availabilityNote: '',
   })),
 };
-export const regalStudioEditions: readonly StudioEdition[] = ['sahara', 'navy', 'carnations'].map(slug => {
-  const artwork = regal.artworks.find(art => art.slug === slug)!;
-  return {
-    id: `studio-regal-${slug}`, artworkId: slug, collection: regalPrintCollection,
-    originalPreview: {
-      id: `regal-${slug}-original-reference`, role: 'full', alt: artwork.image.alt,
-      variants: artwork.image.srcSet.split(', ').map(entry => {
-        const [src, descriptor] = entry.split(' ');
-        const width = Number.parseInt(descriptor, 10);
-        return { key: descriptor, src, width, height: width * artwork.image.height / artwork.image.width };
-      }),
-    },
-  };
-});
+export const regalStudioEditions: readonly StudioEdition[] = Object.entries(regalPrintPreviews).map(([slug, preview]) => ({
+  id: `studio-regal-${slug}`, artworkId: slug, collection: regalPrintCollection,
+  pendingPrintPreview: { ...preview, role: 'full' },
+}));
 const bundleEditions = catalog.bundleArtworkIds.map(artworkId => {
   const edition = studioEditions.find(item => item.artworkId === artworkId);
   if (!edition) throw new Error(`Missing Studio bundle artwork: ${artworkId}`);
@@ -97,7 +88,7 @@ export const studioCollectionBundle = {
   }),
 } as const;
 export function studioArtwork(edition: StudioEdition) {
-  const artwork = edition.collection.artworks.find(art => art.id === edition.artworkId || (edition.originalPreview && art.slug === edition.artworkId));
+  const artwork = edition.collection.artworks.find(art => art.id === edition.artworkId || (edition.pendingPrintPreview && art.slug === edition.artworkId));
   if (!artwork) throw new Error(`Missing Studio Edition source artwork: ${edition.artworkId}`);
   return artwork;
 }

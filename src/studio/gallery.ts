@@ -18,7 +18,7 @@ const approvedImages = exactGalleryImages as Record<string, ForestImage>;
 const sizedImages = sizeGalleryImages as Record<string, Record<string, ForestImage>>;
 export const additionalStudioViews: Partial<Record<string, readonly StudioGalleryView[]>> = {};
 export function studioGallery(edition: StudioEdition, sizeId = studioSizes[0].id): readonly StudioGalleryView[] {
-  if (edition.originalPreview) return [{ id: edition.originalPreview.id, kind: 'reference', label: 'Original painting reference', image: edition.originalPreview, approval: 'artist-approved' }];
+  if (edition.pendingPrintPreview) return [{ id: edition.pendingPrintPreview.id, kind: 'clean', label: 'Clean Print View', image: edition.pendingPrintPreview, approval: 'artist-approved' }];
   const image = sizeId === '12x16' ? studioPrimaryImage(edition) : sizedImages[edition.artworkId]?.[sizeId];
   if (!image) throw new Error(`Missing size-specific gallery composite: ${edition.artworkId}/${sizeId}`);
   const supplied = (additionalStudioViews[edition.id] ?? []).filter(view => view.approval === 'artist-approved' && (!['framed','lifestyle'].includes(view.kind) || view.verifiedSizeIds?.includes(sizeId)));
@@ -26,4 +26,4 @@ export function studioGallery(edition: StudioEdition, sizeId = studioSizes[0].id
     { id:`${edition.id}-clean`, kind:'clean', label:'Clean Print View', image:studioPrintImage(edition), approval:'artist-approved' }, ...supplied];
 }
 // Keep reviewed collection-card/sharing imagery unchanged; only the product gallery varies by size.
-export function studioPrimaryImage(edition: StudioEdition) { return edition.originalPreview ?? approvedImages[edition.artworkId]; }
+export function studioPrimaryImage(edition: StudioEdition) { return edition.pendingPrintPreview ?? approvedImages[edition.artworkId]; }

@@ -19,7 +19,7 @@ export function EditionCard({ edition, showStatus = true }: { edition: StudioEdi
     <Link className={`studio-edition-image${lifestyle ? ' has-lifestyle' : ''}`} to={path} aria-label={`View Studio Print information for ${artwork.title}`}>
       <ForestPhotograph image={studioPrimaryImage(edition)} sizes="(max-width:700px) 86vw, (max-width:1000px) 40vw, 27vw"/>{lifestyle && <span className="studio-card-lifestyle" aria-hidden="true"><ForestPhotograph image={{...lifestyle.image,alt:''}} sizes="(max-width:700px) 86vw, 27vw"/></span>}
     </Link>
-    <div className="studio-edition-copy"><h3 id={`${edition.id}-title`}><Link to={path}>{artwork.title}</Link></h3><p className="studio-card-identification">{studioEditionTerms.label}</p><PrintStartingPrice showStatus={showStatus}/>{edition.contribution && <p className="studio-card-giving">{contributionCardLine(edition.contribution)}</p>}<Link className="text-link studio-shop-link" to={path}>{edition.originalPreview ? `View ${artwork.title} Studio Print` : studioPrintShopLabel(artwork.title)}</Link></div>
+    <div className="studio-edition-copy"><h3 id={`${edition.id}-title`}><Link to={path}>{artwork.title}</Link></h3><p className="studio-card-identification">{studioEditionTerms.label}</p><PrintStartingPrice showStatus={showStatus}/>{edition.contribution && <p className="studio-card-giving">{contributionCardLine(edition.contribution)}</p>}<Link className="text-link studio-shop-link" to={path}>{edition.pendingPrintPreview ? `View ${artwork.title} Studio Print` : studioPrintShopLabel(artwork.title)}</Link></div>
   </article>;
 }
 export function StudioEditions({ title = 'Studio Editions', listingLink = true, showStatus = true }: { title?: string; listingLink?: boolean; showStatus?: boolean }) {

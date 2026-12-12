@@ -139,7 +139,7 @@ it('shows Regal prices and references without requesting or exposing checkout', 
     for (const edition of regalStudioEditions) {
       const view = render(<MemoryRouter initialEntries={[`/studio-editions/${edition.artworkId}/`]}><Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes></MemoryRouter>);
       expect(screen.getByText('Online ordering is currently unavailable.')).toBeTruthy();
-      expect(screen.getByText('Original painting shown. Final print presentation is pending approval.')).toBeTruthy();
+      expect(screen.getByText('Clean Print View')).toBeTruthy();
       expect(screen.getByRole('link', { name: 'View the original painting' }).getAttribute('href')).toBe(`/collections/regal-collection/${edition.artworkId}/`);
       expect(view.container.querySelector('.studio-primary-action, .studio-checkout')).toBeNull();
       fireEvent.click(screen.getByRole('radio', { name: '12 × 16 inches — $95' }));

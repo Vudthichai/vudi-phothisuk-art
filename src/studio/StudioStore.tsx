@@ -74,10 +74,10 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
   const image = views[viewIndex].image;
   const [open, setOpen] = useState(false);
   const selected = studioSizes.find(option => option.id === size)!;
-  const access = useStudioCheckout(true, !edition.originalPreview);
+  const access = useStudioCheckout(true, !edition.pendingPrintPreview);
   const { lines, setQuantity } = useStudioCart();
   const [added, setAdded] = useState('');
-  const checkoutAvailable = !edition.originalPreview && access && (!access.invite || (edition.artworkId === 'mother-nature' && size === '9x12'));
+  const checkoutAvailable = !edition.pendingPrintPreview && access && (!access.invite || (edition.artworkId === 'mother-nature' && size === '9x12'));
   function selectSize(sizeId: string) {
     const nextSize = studioSizes.find(option => option.id === sizeId);
     if (nextSize && sizeId !== size) trackPrint('select_print_size', edition.artworkId, artwork.title, sizeId, nextSize.priceCents);
@@ -100,7 +100,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
     }
   }
 
-  return <section className={`section page studio-store studio-product${edition.originalPreview ? " studio-regal-product" : ""}`}>
+  return <section className={`section page studio-store studio-product${edition.pendingPrintPreview ? " studio-regal-product" : ""}`}>
     <nav className="studio-breadcrumbs" aria-label="Studio navigation">
       <Link to={studioBase + '/'}>Studio Editions</Link>
       <Link to="/available-art/">Available Art</Link>
@@ -114,15 +114,14 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
         </button>
         <div className="studio-gallery-caption-row">
           <p className="studio-gallery-caption">{views[viewIndex].label}</p>
-          <button type="button" className="text-link studio-inspect" onClick={() => setOpen(true)}>{edition.originalPreview ? 'Enlarge original reference' : 'Inspect print detail'}</button>
+          <button type="button" className="text-link studio-inspect" onClick={() => setOpen(true)}>Inspect print detail</button>
         </div>
         {views.length > 1 && <div className="studio-gallery-views" role="group" aria-label="Print views">
           {views.map((view,index) => <button key={view.id} type="button" aria-pressed={index === viewIndex} onClick={() => setViewIndex(index)}>
             <ForestPhotograph image={{...view.image,alt:''}} sizes="100px"/><span>{view.label}</span>
           </button>)}
         </div>}
-        {edition.originalPreview && <p className="studio-framing-note">Original painting shown. Final print presentation is pending approval.</p>}
-        {!edition.originalPreview && views[viewIndex].kind === 'reference' && <p className="studio-framing-note">{studioEditionTerms.framingDisclosure}</p>}
+        {!edition.pendingPrintPreview && views[viewIndex].kind === 'reference' && <p className="studio-framing-note">{studioEditionTerms.framingDisclosure}</p>}
       </div>
       <div className="studio-product-copy">
         <h1>{artwork.title}</h1>
@@ -132,7 +131,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
         <p className="studio-product-intro">{introduction}</p>
         <StudioGivingSummary edition={edition}/>
         <SizeOptions size={size} onSizeChange={selectSize}/>
-        {edition.originalPreview && <p>Online ordering is currently unavailable.</p>}
+        {edition.pendingPrintPreview && <p>Online ordering is currently unavailable.</p>}
         <div className="studio-product-actions">
           {cartAvailable && <>
             <button type="button" className="studio-primary-action" onClick={addToCart}
@@ -144,7 +143,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
             {cartAtLimit ? <span id="studio-add-limit">Your cart has reached the {catalog.consumerCartMaxPrints}-print limit. <a href="#studio-volume-orders">Inquire about a larger order</a>.</span> : added}
           </span>}
         </div>
-        {!edition.originalPreview && <noscript><p>For ordering assistance, <a className="text-link"
+        {!edition.pendingPrintPreview && <noscript><p>For ordering assistance, <a className="text-link"
           href={`mailto:vudiphothisukart@gmail.com?subject=${encodeURIComponent(`Studio Print inquiry: ${artwork.title}`)}`}>email the studio</a>.</p></noscript>}
         <PrintCraft product/>
         {singleCheckout && <section id="studio-print-order" className="studio-product-order" aria-label="Order this print" tabIndex={-1}>
@@ -166,6 +165,6 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
     </div>
     <div className="studio-product-editorial"><ArtAtScale/></div>
     <ExploreStudioCollection edition={edition}/>
-    {open && <FullscreenArtworkViewer title={`${artwork.title} ${edition.originalPreview ? "original painting reference" : "Studio Print"}`} images={views.map(view => view.image)} initialIndex={viewIndex} onClose={() => setOpen(false)}/>}
+    {open && <FullscreenArtworkViewer title={`${artwork.title} Studio Print`} images={views.map(view => view.image)} initialIndex={viewIndex} onClose={() => setOpen(false)}/>}
   </section>;
 }

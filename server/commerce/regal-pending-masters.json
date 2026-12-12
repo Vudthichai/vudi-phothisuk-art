@@ -1,0 +1,41 @@
+[
+  {
+    "artworkId": "sahara",
+    "sourceFilename": "STUDIO  TRC Sahara 9x12.jpeg",
+    "sourceSha256": "d89ff90f073fc7d1a619ac3822ec8b007bdf38725f2c4eeaf777bccdaee82cb0",
+    "sourceSize": [
+      4687,
+      6249
+    ],
+    "variants": {
+      "9x12": "GLOBAL-PAP-9X12",
+      "12x16": "GLOBAL-PAP-12X16"
+    }
+  },
+  {
+    "artworkId": "navy",
+    "sourceFilename": "STUDIO  TRC Navy 9x12.jpeg",
+    "sourceSha256": "b41c33467866c575ac87ba4a783fd3616e66098d2f9a5f5c62ed754f99ed75d8",
+    "sourceSize": [
+      4687,
+      6249
+    ],
+    "variants": {
+      "9x12": "GLOBAL-PAP-9X12",
+      "12x16": "GLOBAL-PAP-12X16"
+    }
+  },
+  {
+    "artworkId": "carnations",
+    "sourceFilename": "STUDIO  TRC Carnations 9x12.jpeg",
+    "sourceSha256": "657dfbe38b4bbe068579badda98e36c1d43d25937e1afb926298f562397867d4",
+    "sourceSize": [
+      4687,
+      6249
+    ],
+    "variants": {
+      "9x12": "GLOBAL-PAP-9X12",
+      "12x16": "GLOBAL-PAP-12X16"
+    }
+  }
+]

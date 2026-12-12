@@ -234,7 +234,7 @@ test('Studio Print pages publish sizes and only enabled catalog products include
     const regal = /\/(sahara|navy|carnations)\/$/.test(page.path);
     if (regal) {
       assert.match(copy, /Online ordering is currently unavailable/);
-      assert.match(copy, /Original painting shown/);
+      assert.match(copy, /Clean Print View/);
       assert.equal(doc.querySelector('.studio-product-actions .studio-primary-action'), null);
     }
     for (const phrase of ['Vudi Phothisuk', 'Unsigned, open-edition', 'Made to order',
@@ -262,7 +262,7 @@ test('Studio Print pages publish sizes and only enabled catalog products include
       assert.deepEqual(variant.isVariantOf, { '@id': group['@id'] });
       if (regal) assert.equal(variant.offers, undefined);
       else assert.deepEqual(variant.offers, { '@type': 'Offer', url, price, priceCurrency: 'USD', description: 'Made to order.' });
-      assert(new URL(variant.image).pathname.startsWith(regal ? '/artworks/regal/' : '/studio-editions/'));
+      assert(new URL(variant.image).pathname.startsWith(regal ? '/studio-editions/regal/' : '/studio-editions/'));
     }
   }
 });
