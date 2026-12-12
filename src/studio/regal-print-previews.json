@@ -1,0 +1,59 @@
+{
+  "sahara": {
+    "id": "regal-sahara-print",
+    "role": "full",
+    "alt": "Sahara Studio Print with an ivory border, collection lettering and artist signature",
+    "variants": [
+      {
+        "key": "640",
+        "src": "/studio-editions/regal/sahara-print-640.webp",
+        "width": 640,
+        "height": 853
+      },
+      {
+        "key": "1280",
+        "src": "/studio-editions/regal/sahara-print-1280.webp",
+        "width": 1280,
+        "height": 1707
+      }
+    ]
+  },
+  "navy": {
+    "id": "regal-navy-print",
+    "role": "full",
+    "alt": "Navy Studio Print with an ivory border, collection lettering and artist signature",
+    "variants": [
+      {
+        "key": "640",
+        "src": "/studio-editions/regal/navy-print-640.webp",
+        "width": 640,
+        "height": 853
+      },
+      {
+        "key": "1280",
+        "src": "/studio-editions/regal/navy-print-1280.webp",
+        "width": 1280,
+        "height": 1707
+      }
+    ]
+  },
+  "carnations": {
+    "id": "regal-carnations-print",
+    "role": "full",
+    "alt": "Carnations Studio Print with an ivory border, collection lettering and artist signature",
+    "variants": [
+      {
+        "key": "640",
+        "src": "/studio-editions/regal/carnations-print-640.webp",
+        "width": 640,
+        "height": 853
+      },
+      {
+        "key": "1280",
+        "src": "/studio-editions/regal/carnations-print-1280.webp",
+        "width": 1280,
+        "height": 1707
+      }
+    ]
+  }
+}

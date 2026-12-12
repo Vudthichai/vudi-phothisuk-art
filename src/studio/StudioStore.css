@@ -2,7 +2,7 @@
 .studio-breadcrumbs { display:flex;flex-wrap:wrap;gap:12px 26px;margin-bottom:40px;font-size:.8rem; }
 .studio-breadcrumbs a { padding:10px 0;min-height:44px; }
 .studio-store>.studio-editions { border:0;margin-top:50px;padding-top:0; }
-.studio-store>.studio-editions>.studio-section-intro { display:none; }
+.studio-store>.studio-editions:not(.studio-regal-listing)>.studio-section-intro { display:none; }
 .studio-product-layout { display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-areas:"gallery purchase" "story purchase";gap:1.5rem 7vw;align-items:start; }
 .studio-product-gallery { grid-area:gallery; min-width:0; }
 .studio-product-image { display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in; }
@@ -135,3 +135,14 @@
   .studio-product-order .studio-checkout-contact { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .studio-product-order .studio-checkout-locality { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr); }
 }
+
+.studio-regal-listing .studio-section-intro h2,
+.studio-regal-product .studio-product-designation {
+  font-family: 'Bodoni Moda', Georgia, serif;
+  text-transform: uppercase;
+}
+.studio-regal-listing h3, .studio-regal-product h1, .studio-regal-product .studio-explore h3 {
+  font-family: 'Bodoni Moda', Georgia, serif;
+  font-style: italic;
+}
+.studio-regal-listing .studio-section-intro { justify-content: flex-start; align-items: center; }

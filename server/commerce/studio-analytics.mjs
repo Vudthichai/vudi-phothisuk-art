@@ -1,5 +1,6 @@
-import { createHash } from 'node:crypto';
 import catalog from './studio-catalog.json' with { type: 'json' };
+import { createHash } from 'node:crypto';
+import { studioArtworkTitles } from './studio-config.mjs';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const consentLifetime = 24 * 3600_000;
@@ -21,7 +22,7 @@ export function purchaseConsent(input) {
 }
 
 export function purchasePayload(order) {
-  const title = order.artwork === 'complete-studio-collection' ? 'Forest & Flowers — The Complete Studio Collection' : Object.hasOwn(catalog.artworks, order.artwork) && catalog.artworks[order.artwork];
+  const title = order.artwork === 'complete-studio-collection' ? 'Forest & Flowers — The Complete Studio Collection' : Object.hasOwn(studioArtworkTitles, order.artwork) && studioArtworkTitles[order.artwork];
   if (!title && !order.cartLines) throw new Error('Unknown artwork');
   return {
     client_id: order.analytics.clientId,
@@ -34,7 +35,7 @@ export function purchasePayload(order) {
       shipping: order.shippingCents / 100, tax: order.taxCents / 100,
       ...(order.promotionCode && { coupon: order.promotionCode }),
       items: order.cartLines ? order.cartLines.map(line => ({
-        item_id: line.artwork, item_name: catalog.artworks[line.artwork], item_variant: line.size,
+        item_id: line.artwork, item_name: studioArtworkTitles[line.artwork], item_variant: line.size,
         quantity: line.quantity, price: line.unitCents / 100,
         ...(order.promotionCode && { coupon: order.promotionCode,
           discount: (catalog.prices[line.size] - line.unitCents) / 100 }),

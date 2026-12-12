@@ -9,3 +9,7 @@
 .regal-hero-texture{transform:scale(1.18)}
 .regal-close{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:45px 7vw 65px;text-align:left}.regal-close .text-link{margin:0}
 @media(max-width:700px){.regal-close{align-items:flex-start;flex-direction:column;padding:35px 7vw 45px}}
+
+.regal-intro-copy h1 { font-family: 'Bodoni Moda', Georgia, serif; text-transform: uppercase; }
+.regal-intro-copy .text-link + .text-link { margin-inline-start: 1.25rem; }
+.regal-work-copy h2, .regal-studio-original .artwork-story h1 { font-family: 'Bodoni Moda', Georgia, serif; font-style: italic; }

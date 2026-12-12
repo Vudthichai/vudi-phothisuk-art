@@ -1527,3 +1527,55 @@ test('a regular larger cart exceeds legacy limits without bypassing shipping or 
   f.setDestinationShipping(1285);
   assert.equal((await f.post('checkout', { reviewId })).status, 200);
 });
+
+test('Regal diagnostics exercise six variants with checkout closed and write no orders', async () => {
+  const f = fixture({}, 'production', forestCampaignPolicy);
+  assert.equal((await f.post('admin', { action: 'preflight-regal' })).status, 401);
+  const result = await f.admin({ action: 'preflight-regal' });
+  assert.equal(result.status, 200, await result.clone().text());
+  const { checks } = await result.json();
+  assert.equal(checks.length, 6);
+  for (const [artwork, title] of Object.entries(catalog.regalArtworks)) {
+    for (const [size, sku] of Object.entries(catalog.variants)) {
+      const probe = checks.find(check => check.name === `regal:${artwork}:${size}`);
+      assert(probe.ok, title);
+      assert.equal(probe.sku, sku);
+      assert.equal(probe.printCents, catalog.prices[size]);
+      assert.equal(probe.shippingCents, 1285);
+      assert.equal((await f.post('review', customer({ artwork, size }))).status, 503);
+    }
+  }
+  assert.equal(f.orders.size + f.records.size + f.drafts.size, 0);
+  f.masters.delete(artworkMasters.navy.key);
+  const failed = await f.admin({ action: 'preflight-regal' });
+  assert.equal(failed.status, 503);
+  assert.equal((await failed.json()).checks.filter(check => !check.ok).length, 2);
+});
+
+test('Regal blocks FOREST40, then binds regular-price Square payments to verified draft artwork', async () => {
+  const f = fixture({ STUDIO_REGAL_ENABLED: 'true', STUDIO_CART_ENABLED: 'true' }, 'production', forestCampaignPolicy);
+  assert.equal((await (await f.status()).json()).regal, true);
+  assert.equal((await f.post('review', customer({ artwork: 'navy', promotionCode: 'FOREST40' }))).status, 400);
+  assert.equal((await f.post('review', customer({
+    promotionCode: 'FOREST40',
+    cart: [{ artwork: 'navy', size: '9x12', quantity: 1 }, { artwork: 'mother-nature', size: '12x16', quantity: 1 }],
+  }))).status, 400);
+  for (const [artwork] of Object.entries(catalog.regalArtworks)) {
+    for (const [size, sku] of Object.entries(catalog.variants)) {
+      const link = await f.purchase(customer({ artwork, size }));
+      assert.equal(link.status, 200, await link.clone().text());
+      const { orderId } = await link.json();
+      assert.equal(f.orders.get(orderId).line_items[0].base_price_money.amount, catalog.prices[size]);
+      const payment = f.pay(orderId);
+      const result = await f.notify(payment);
+      assert.equal(result.status, 200, await result.clone().text());
+      assert.equal((await f.notify(payment)).status, 200);
+      const draft = [...f.drafts.values()].find(item => item.merchantReference === orderId);
+      assert.equal(draft.items[0].sku, sku);
+      assert.equal(new URL(draft.items[0].assets[0].url).pathname.split('/').at(-1), artworkMasters[artwork].key);
+      assert.equal(draft.submit, false);
+    }
+  }
+  assert.equal(f.drafts.size, 6);
+  assert.equal(f.submits(), 0);
+});

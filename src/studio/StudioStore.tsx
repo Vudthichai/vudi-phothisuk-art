@@ -10,8 +10,8 @@ import { ForestPhotograph } from '../forest/ForestPhotograph';
 import { FullscreenArtworkViewer } from '../forest/FullscreenArtworkViewer';
 import { studioGallery } from './gallery';
 import { ExploreStudioCollection } from './ExploreStudioCollection';
-import { StudioEditions } from './StudioEditions';
-import { studioArtwork, studioBase, studioEditionFor, studioEditionTerms, studioOriginalPath, studioPrice, studioSizes } from './editions';
+import { EditionCard, StudioEditions } from './StudioEditions';
+import { regalStudioEditions, studioArtwork, studioBase, studioEditionFor, studioEditionTerms, studioOriginalPath, studioPrice, studioSizes } from './editions';
 import { StudioCheckout, useStudioCheckout } from './StudioCheckout';
 import './StudioStore.css';
 
@@ -45,7 +45,11 @@ function ArtAtScale() {
 }
 export function StudioListing() {
   const access = useStudioCheckout(false);
-  return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art/">Available Art</Link><Link to="/collections/forest-and-flowers/">Forest &amp; Flowers</Link></nav><p className="eyebrow">Forest &amp; Flowers</p><h1>Studio Editions</h1><PrintCraft/>{access?.cart && <><ConsolidatedShipping/><StudioCart/></>}<StudioEditions title="Shop individual Studio Prints" listingLink={false} showStatus={false}/><ArtAtScale/></section>;
+  return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art/">Available Art</Link><Link to="/collections/forest-and-flowers/">Forest &amp; Flowers</Link></nav><p className="eyebrow">Forest &amp; Flowers</p><h1>Studio Editions</h1><PrintCraft/>{access?.cart && <><ConsolidatedShipping/><StudioCart/></>}<StudioEditions title="Shop individual Studio Prints" listingLink={false} showStatus={false}/><section className="studio-editions studio-regal-listing" id="regal-studio-prints" aria-labelledby="regal-studio-title">
+    <header className="studio-section-intro"><h2 id="regal-studio-title">The Regal Collection</h2></header>
+    <p>Explore three Studio Prints from The Regal Collection. {!access?.regal && 'Online ordering is currently unavailable.'}</p>
+    <div className="studio-editions-grid">{regalStudioEditions.map(edition => <EditionCard key={edition.id} edition={edition} showStatus={false}/>)}</div>
+  </section><ArtAtScale/></section>;
 }
 export function StudioProduct() {
   const { productSlug } = useParams();
@@ -70,10 +74,10 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
   const image = views[viewIndex].image;
   const [open, setOpen] = useState(false);
   const selected = studioSizes.find(option => option.id === size)!;
-  const access = useStudioCheckout();
+  const access = useStudioCheckout(!edition.pendingPrintPreview);
   const { lines, setQuantity } = useStudioCart();
   const [added, setAdded] = useState('');
-  const checkoutAvailable = access && (!access.invite || (edition.artworkId === 'mother-nature' && size === '9x12'));
+  const checkoutAvailable = access && (!edition.pendingPrintPreview || access.regal) && (!access.invite || (edition.artworkId === 'mother-nature' && size === '9x12'));
   function selectSize(sizeId: string) {
     const nextSize = studioSizes.find(option => option.id === sizeId);
     if (nextSize && sizeId !== size) trackPrint('select_print_size', edition.artworkId, artwork.title, sizeId, nextSize.priceCents);
@@ -96,7 +100,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
     }
   }
 
-  return <section className="section page studio-store studio-product">
+  return <section className={`section page studio-store studio-product${edition.pendingPrintPreview ? " studio-regal-product" : ""}`}>
     <nav className="studio-breadcrumbs" aria-label="Studio navigation">
       <Link to={studioBase + '/'}>Studio Editions</Link>
       <Link to="/available-art/">Available Art</Link>
@@ -117,7 +121,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
             <ForestPhotograph image={{...view.image,alt:''}} sizes="100px"/><span>{view.label}</span>
           </button>)}
         </div>}
-        {views[viewIndex].kind === 'reference' && <p className="studio-framing-note">{studioEditionTerms.framingDisclosure}</p>}
+        {!edition.pendingPrintPreview && views[viewIndex].kind === 'reference' && <p className="studio-framing-note">{studioEditionTerms.framingDisclosure}</p>}
       </div>
       <div className="studio-product-copy">
         <h1>{artwork.title}</h1>
@@ -127,6 +131,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
         <p className="studio-product-intro">{introduction}</p>
         <StudioGivingSummary edition={edition}/>
         <SizeOptions size={size} onSizeChange={selectSize}/>
+        {edition.pendingPrintPreview && !checkoutAvailable && <p>Online ordering is currently unavailable.</p>}
         <div className="studio-product-actions">
           {cartAvailable && <>
             <button type="button" className="studio-primary-action" onClick={addToCart}
@@ -138,8 +143,8 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
             {cartAtLimit ? <span id="studio-add-limit">Your cart has reached the {catalog.consumerCartMaxPrints}-print limit. <a href="#studio-volume-orders">Inquire about a larger order</a>.</span> : added}
           </span>}
         </div>
-        <noscript><p>For ordering assistance, <a className="text-link"
-          href={`mailto:vudiphothisukart@gmail.com?subject=${encodeURIComponent(`Studio Print inquiry: ${artwork.title}`)}`}>email the studio</a>.</p></noscript>
+        {!edition.pendingPrintPreview && <noscript><p>For ordering assistance, <a className="text-link"
+          href={`mailto:vudiphothisukart@gmail.com?subject=${encodeURIComponent(`Studio Print inquiry: ${artwork.title}`)}`}>email the studio</a>.</p></noscript>}
         <PrintCraft product/>
         {singleCheckout && <section id="studio-print-order" className="studio-product-order" aria-label="Order this print" tabIndex={-1}>
           <StudioCheckout artwork={edition.artworkId} title={artwork.title} size={selected} invite={access.invite}/>

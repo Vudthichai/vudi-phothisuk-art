@@ -55,6 +55,7 @@ export function createHandler({ env = process.env, launchPolicy = policy, openSt
     let preflightCheck = false;
     let approvalRequest = false;
     let analyticsTask;
+    let adminInput;
     try {
       const off = env.STUDIO_MODE === undefined || env.STUDIO_MODE === 'off';
       if (statusCheck && off) return reply({ mode: 'off', checkout: false });
@@ -79,17 +80,18 @@ export function createHandler({ env = process.env, launchPolicy = policy, openSt
         // Leave delivery retryable while checkout is disabled.
         return reply({ mode: 'off', signatureVerified: true, processed: false }, 409);
       }
-      if (off && request.method === 'POST' && url.pathname === '/api/studio-print/admin' &&
-          (production || preview)) {
+      if (request.method === 'POST' && url.pathname === '/api/studio-print/admin' && (production || (off && preview))) {
         if (!authorizedAdmin(request, env.STUDIO_ADMIN_TOKEN)) return reply({ error: 'Unauthorized.' }, 401);
-        if (json(await readBody(request, 8192)).action !== 'preflight') {
-          return reply({ error: 'Studio Print checkout is unavailable.' }, 404);
+        adminInput = json(await readBody(request, 8192));
+        const regal = production && adminInput.action === 'preflight-regal';
+        if (regal || (off && adminInput.action === 'preflight')) {
+          preflightCheck = true;
+          const config = studioConfig(env, deployContext, launchPolicy, { preflight: off });
+          const report = await (production ? productionPreflight : studioPreflight)(
+            config, providers(config, fetcher, reportProvider), openArtworkStore(), { regal });
+          return reply(report, production && !report.ok ? 503 : 200);
         }
-        preflightCheck = true;
-        const config = studioConfig(env, deployContext, launchPolicy, { preflight: true });
-        const report = await (production ? productionPreflight : studioPreflight)(
-          config, providers(config, fetcher, reportProvider), openArtworkStore());
-        return reply(report, production && !report.ok ? 503 : 200);
+        if (off) return reply({ error: 'Studio Print checkout is unavailable.' }, 404);
       }
       const config = studioConfig(env, context?.deploy?.context, launchPolicy);
       if (url.origin !== config.origin) {
@@ -104,6 +106,7 @@ export function createHandler({ env = process.env, launchPolicy = policy, openSt
         const service = studioService(config, openStore(config), providers(config, fetcher, reportProvider), artworkStore);
         const checkout = await service.enabled();
         return reply({ mode: config.mode, checkout, maxQuantity: config.maxQuantity, ...(checkout && config.cartEnabled && { cart: true }),
+          ...(checkout && config.regalEnabled && { regal: true }),
           ...(checkout && await service.bundlesEnabled() && { bundles: true }) });
       }
       if (request.method !== 'POST' || !['review', 'checkout', 'webhook', 'admin'].includes(action)) {
@@ -122,9 +125,9 @@ export function createHandler({ env = process.env, launchPolicy = policy, openSt
           analyticsTask = () => deliverPurchase(store, record, env.GA4_MEASUREMENT_PROTOCOL_SECRET, fetcher);
         }
       });
-      const raw = await readBody(request, action === 'webhook' ? 65536 : 8192);
+      const raw = adminInput === undefined ? await readBody(request, action === 'webhook' ? 65536 : 8192) : undefined;
       if (action === 'webhook') return reply(await service.webhook(raw, request.headers.get('x-square-hmacsha256-signature')));
-      const input = json(raw);
+      const input = adminInput ?? json(raw);
       approvalRequest = action === 'admin' && input?.action === 'prepare-dashboard';
       return reply(await service[action](input));
     } catch (error) {

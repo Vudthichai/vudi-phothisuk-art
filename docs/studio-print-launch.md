@@ -289,3 +289,61 @@ The cart charges $12.85 once only when Prodigi confirms the exact SKU totals in 
 An operator prepares a paid cart with the existing authenticated `prepare-dashboard` action. Include `confirm: "prepare-dashboard-fulfillment"`, `confirmFunds: "verified-available-funds"`, and `availableFundsCents` verified independently. Verify the draft in Prodigi before manual submission. After shipping or completion, use `reconcile-cart` with `confirm: "reconcile-settled-cart"`, `settledSquareFeeCents`, `finalSupplierInvoiceCents`, and `actualLineCosts` in the saved cart line order (artwork ID and then size), as integer cents. Include all landed supplier charges in the invoice total. Shared costs and the settled processing fee are allocated deterministically and donations are recalculated on realized contribution.
 
 The product page describes the confirmed 240gsm lustre stock and unframed presentation. Confirm these SKUs' ink set, printing method and rolled packaging by destination and package size before adding those claims.
+
+### Regal Studio Print master staging
+
+The supplier mappings for Sahara, Navy, and Carnations are recorded in
+`server/commerce/regal-pending-masters.json`. Each 4,687 × 6,249 JPEG is
+used for 9 × 12 (`GLOBAL-PAP-9X12`) and 12 × 16 (`GLOBAL-PAP-12X16`).
+Use the supplied JPEGs byte for byte. The storefront WebPs are display
+derivatives only.
+
+From the checkout of the Regal review branch, set `NETLIFY_SITE_ID` to the
+production site's Project ID and provide `NETLIFY_AUTH_TOKEN` through a private
+shell prompt. Run:
+
+```sh
+node scripts/upload-studio-masters.mjs "/absolute/path/to/private/Regal JPEGs" --regal
+```
+
+The uploader verifies all three files before writing, stores by artwork and
+checksum in the existing private Blob store, and reads each file back to verify
+the stored bytes. The Regal manifest registers the private artwork by checksum. The server
+requires `STUDIO_REGAL_ENABLED=true` in live Production before it accepts
+Regal reviews or creates payment links. Uploading these files alone cannot open checkout.
+
+
+After the approved release is deployed, keep `STUDIO_REGAL_ENABLED` unset
+and run the production preflight from a trusted terminal:
+
+```sh
+python3 - <<'PYTHON'
+import getpass
+import json
+import urllib.error
+import urllib.request
+
+token = getpass.getpass("Studio admin token: ")
+request = urllib.request.Request(
+    "https://vudiphothisukart.com/api/studio-print/admin",
+    data=b'{"action":"preflight-regal"}',
+    headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+)
+try:
+    response = urllib.request.urlopen(request, timeout=60)
+except urllib.error.HTTPError as error:
+    response = error
+with response:
+    result = json.load(response)
+    print("HTTP", response.status)
+    print(json.dumps(result, indent=2))
+    if response.status != 200 or not result.get("ok") or len(result.get("checks", [])) != 6:
+        raise SystemExit(1)
+PYTHON
+```
+
+This action reads the private artwork without returning bytes or asset URLs, validates the
+Prodigi catalogue variants and Standard quote for a Pennsylvania destination, and calls
+Square's calculation endpoint without creating an order or payment link. Verify all six
+rows before requesting activation. The code rejects FOREST40 on any order containing
+a Regal print, including mixed carts.

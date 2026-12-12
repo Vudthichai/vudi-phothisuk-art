@@ -1,6 +1,10 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { artworkReference } from './studio-artwork.mjs';
+import regalSources from './regal-pending-masters.json' with { type: 'json' };
 import catalog from './studio-catalog.json' with { type: 'json' };
+
+export const studioArtworkTitles = { ...catalog.artworks, ...catalog.regalArtworks };
+const regalVariants = new Map(regalSources.map(source => [source.artworkId, source.variants]));
 
 export class StudioError extends Error {
   constructor(status, message, code, stage) {
@@ -110,6 +114,7 @@ export function studioConfig(env, deployContext, policy, { preflight = false } =
     testInvite: createHmac('sha256', derive('test invites')).update(`${merchantId}:${policy.testRun}`).digest('hex'),
     testRun: policy.testRun, variants: catalog.variants, destinations,
     cartEnabled: env.STUDIO_CART_ENABLED === 'true' && mode === 'live' && destinationQuotes,
+    regalEnabled: env.STUDIO_REGAL_ENABLED === 'true' && mode === 'live' && destinationQuotes,
     bundlesEnabled: env.STUDIO_BUNDLES_ENABLED === 'true',
     destinationQuotes, retailCollectionStates: policy.retailCollectionStates, standardShippingCents: policy.standardShippingCents,
     productionCostCents: policy.productionCostCents, individualSupplierAllowances: policy.individualSupplierAllowances,
@@ -132,7 +137,7 @@ export function selection(input, config) {
       throw new StudioError(400, 'Choose available prints before checking out.');
     }
     const cartLines = input.cart.map(line => {
-      if (!line || typeof line.artwork !== 'string' || !Object.hasOwn(catalog.artworks, line.artwork) || !integer(line.quantity, 1, 10000)) {
+      if (!line || typeof line.artwork !== 'string' || !Object.hasOwn(studioArtworkTitles, line.artwork) || !integer(line.quantity, 1, 10000)) {
         throw new StudioError(400, 'Choose available prints or contact us for a bulk quote.');
       }
       const { artwork, size, unitCents, sku, file } = selection({ ...input, cart: undefined, artwork: line.artwork, size: line.size, quantity: 1 }, config);
@@ -147,9 +152,11 @@ export function selection(input, config) {
       unitCents: cartLines.reduce((sum, line) => sum + line.unitCents * line.quantity, 0), cartLines };
   }
   const { artwork, size, quantity, country, attemptId } = input;
+  const regalSku = regalVariants.get(artwork)?.[size];
   const bundle = artwork === 'complete-studio-collection';
   if (typeof artwork !== 'string' || typeof size !== 'string' ||
-      (!bundle && !Object.hasOwn(catalog.artworks, artwork)) ||
+      (!bundle && !Object.hasOwn(studioArtworkTitles, artwork)) ||
+      (Object.hasOwn(catalog.regalArtworks, artwork) && (!config.destinationQuotes || regalSku !== config.variants[size])) ||
       (bundle && (config.mode !== 'live' || !config.destinationQuotes)) || !Object.hasOwn(catalog.prices, size) ||
       !integer(quantity, 1, config.maxQuantity) || typeof attemptId !== 'string' ||
       !/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(attemptId)) {
@@ -171,9 +178,9 @@ export function selection(input, config) {
     throw new StudioError(400, 'This address is outside the approved shipping area.');
   }
   return {
-    artwork, size, quantity, attemptId, title: bundle ? 'Forest & Flowers — The Complete Studio Collection' : catalog.artworks[artwork],
+    artwork, size, quantity, attemptId, title: bundle ? 'Forest & Flowers — The Complete Studio Collection' : studioArtworkTitles[artwork],
     unitCents: (bundle ? catalog.bundlePrices : catalog.prices)[size],
-    sku: config.variants[size],
+    sku: regalSku ?? config.variants[size],
     ...(bundle
       ? { bundleFiles: catalog.bundleArtworkIds.map(id => ({ artwork: id, file: artworkReference(config.origin, id) })) }
       : { file: artworkReference(config.origin, artwork) }),

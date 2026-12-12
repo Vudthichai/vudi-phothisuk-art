@@ -4,9 +4,9 @@ import { bundleAllocation, bundleId, bundleMargin, bundleOffer, bundleQuote, spe
 import { contribution, promotionCode, promotionEnd, promotionMargin } from './studio-promotion-margin.mjs';
 import { purchaseConsent } from './studio-analytics.mjs';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import { decryptRecipient, encryptRecipient, equal, fileIdentity, fulfillmentDetails, selection, selectionFileIdentity, StudioError, validId } from './studio-config.mjs';
+import { decryptRecipient, encryptRecipient, equal, fileIdentity, fulfillmentDetails, selection, selectionFileIdentity, studioArtworkTitles, StudioError, validId } from './studio-config.mjs';
 
-import { prepareArtworkAccess, artworkMasters, artworkReadable, artworkReady, createArtworkGrant, draftArtworkURL } from './studio-artwork.mjs';
+import { prepareArtworkAccess, artworkReadable, artworkReady, createArtworkGrant, draftArtworkURL } from './studio-artwork.mjs';
 import { destinationOffer, destinationSupplierQuote, retailTaxFor, shippingQuote, supplierCents } from './studio-finance.mjs';
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -236,7 +236,7 @@ export async function studioPreflight(config, { square, prodigi, quote: requestQ
       return { size, sku, name: variant.name, dimensions: variant.dimensions, printAreas: variant.printAreas,
         shipsTo: variant.shipsTo, standardQuote: await shippingQuote(requestQuote, selected) };
     })),
-    Promise.all(Object.keys(artworkMasters).map(async id => ({ artwork: id, ready: await artworkReady(artworkStore, id) }))),
+    Promise.all(Object.keys(catalog.artworks).map(async id => ({ artwork: id, ready: await artworkReady(artworkStore, id) }))),
   ]);
   checkSquareIdentity(config, location, merchant);
   return { results, artwork };
@@ -264,7 +264,7 @@ const diagnosticAddresses = [
   ['out-of-state', '111 S Grand Avenue', 'Los Angeles', 'CA', '90012', 0],
 ];
 
-export async function productionPreflight(config, { square, prodigi, quoteOrder, census }, artworkStore) {
+export async function productionPreflight(config, { square, prodigi, quoteOrder, census }, artworkStore, { regal = false } = {}) {
   if (!config.destinationQuotes) throw new StudioError(503, 'Production destination pricing is unavailable.');
   const check = async (name, probe) => {
     try { return { name, ok: true, ...await probe() }; }
@@ -276,10 +276,28 @@ export async function productionPreflight(config, { square, prodigi, quoteOrder,
         ...(error.originalSampleCode && { originalSampleCode: error.originalSampleCode }) };
     }
   };
-  const sample = (size, [, line1, city, state, zip]) => selection({
-    artwork: 'mother-nature', size, quantity: 1, attemptId: randomUUID(),
+  const sample = (size, [, line1, city, state, zip], artwork = 'mother-nature') => selection({
+    artwork, size, quantity: 1, attemptId: randomUUID(),
     name: 'Diagnostic', email: 'diagnostic@example.com', line1, city, state, zip, country: 'US',
   }, config);
+  if (regal) {
+    const checks = await Promise.all(Object.keys(catalog.regalArtworks).flatMap(artwork =>
+      Object.keys(config.variants).map(size => check(`regal:${artwork}:${size}`, async () => {
+        const selected = sample(size, diagnosticAddresses[0], artwork);
+        if (!await artworkReadable(artworkStore, artwork)) throw new StudioError(503, 'Artwork unavailable.');
+        checkVariant(await prodigi('/catalogue/variants/' + encodeURIComponent(selected.sku)), selected);
+        const priced = await destinationOffer(quoteOrder, census, config, selected);
+        const { order } = await square('/orders/calculate', { order: squareOrderFor(config, priced) });
+        const taxable = priced.unitCents + (priced.taxShipping ? priced.shippingCents : 0);
+        const tax = order?.total_tax_money;
+        if (!usdAmount(tax) || Math.abs(tax.amount - Math.round(taxable * priced.taxBps / 10000)) > (priced.taxShipping ? 1 : 0) ||
+            !isMoney(order.total_money, priced.unitCents + priced.shippingCents + tax.amount)) {
+          throw new StudioError(409, 'Square calculation failed verification.');
+        }
+        return { sku: selected.sku, printCents: priced.unitCents, shippingCents: priced.shippingCents, taxCents: tax.amount };
+      }))));
+    return { ok: checks.every(result => result.ok), checks };
+  }
   const checks = await Promise.all([
     check('square-identity', async () => {
       const [location, merchant] = await Promise.all([
@@ -287,7 +305,7 @@ export async function productionPreflight(config, { square, prodigi, quoteOrder,
       ]);
       checkSquareIdentity(config, location, merchant);
     }),
-    ...Object.keys(artworkMasters).map(artwork => check('artwork:' + artwork, async () => {
+    ...Object.keys(catalog.artworks).map(artwork => check('artwork:' + artwork, async () => {
       if (!await artworkReadable(artworkStore, artwork)) throw new StudioError(503, 'Artwork unavailable.');
     })),
     ...Object.entries(config.variants).flatMap(([size, sku]) => [
@@ -433,13 +451,27 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     return variant;
   }
 
+  function containsRegal(selected) {
+    return Object.hasOwn(catalog.regalArtworks, selected.artwork) ||
+      selected.cartLines?.some(line => Object.hasOwn(catalog.regalArtworks, line.artwork));
+  }
+
+  function requireRegalAccess(selected) {
+    if (containsRegal(selected) && !config.regalEnabled) {
+      throw new StudioError(503, 'The Regal Collection checkout is unavailable.');
+    }
+  }
+
   async function applyPromotion(selected, code, status = 400) {
+    if (containsRegal(selected) && !(code === undefined || (typeof code === 'string' && !code.trim()))) {
+      throw new StudioError(status, 'This promotional code is not valid for orders containing Regal Studio Prints.');
+    }
     if (selected.cartLines) {
       if (selected.artwork === 'studio-cart' && !config.cartEnabled) throw new StudioError(503, 'Cart checkout is unavailable.');
       const priced = await applyPromotion({ ...selected, cartLines: undefined }, code, status);
       return { ...priced, cartLines: selected.cartLines.map(line => {
         const original = line.unitCents;
-        const name = squareLineName({ ...line, title: catalog.artworks[line.artwork] });
+        const name = squareLineName({ ...line, title: studioArtworkTitles[line.artwork] });
         return { ...line, name, unitCents: priced.promotionCode ? original * 3 / 5 : original };
       }) };
     }
@@ -490,6 +522,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     if (selected.cartLines && selected.cartLines.reduce((count, line) => count + line.quantity, 0) > catalog.consumerCartMaxPrints) {
       throw new StudioError(409, `For more than ${catalog.consumerCartMaxPrints} prints, please request a bulk quote.`, 'CART_BULK_INQUIRY');
     }
+    requireRegalAccess(selected);
     await requireBundleAccess(selected);
     selected = await applyPromotion(selected, input.promotionCode);
     await requireSelectedArtwork(selected);
@@ -537,6 +570,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
       throw new StudioError(409, 'The order review has expired. Review shipping and tax again.');
     }
     const original = fulfillmentDetails(savedReview, config);
+    requireRegalAccess(original);
     await requireBundleAccess(original);
     let selected = await applyPromotion(original, savedReview.promotionCode, 409);
     if (config.destinationQuotes) selected = await addressOffer(selected);
@@ -587,7 +621,7 @@ export function studioService(config, store, { square, prodigi, quote: requestQu
     const { payment_link: link } = await square('/online-checkout/payment-links', {
       idempotency_key: attemptId,
       order: squareOrderFor(config, selected),
-      checkout_options: { allow_tipping: false, ask_for_shipping_address: false, ...(selected.cartLines || offer.promotionCode || selected.bundleFiles ? { enable_coupon: false, enable_loyalty: false } : {}) },
+      checkout_options: { allow_tipping: false, ask_for_shipping_address: false, ...(selected.cartLines || offer.promotionCode || selected.bundleFiles || containsRegal(selected) ? { enable_coupon: false, enable_loyalty: false } : {}) },
       pre_populated_data: { buyer_email: recipient.email },
     });
     if (!validId(link?.order_id) || !validId(link.id)) throw new Error('Missing Square order ID');

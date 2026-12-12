@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import sources from '../../docs/studio-print-photographs.json' with { type: 'json' };
+import regalSources from './regal-pending-masters.json' with { type: 'json' };
 
 export const artworkStoreName = 'studio-print-masters-sandbox';
 export const maxArtworkBytes = 15_000_000;
@@ -82,7 +83,7 @@ async function extendGrant(store, key, url, now) {
   return result.modified ? validUntil : null;
 }
 
-export const artworkMasters = Object.freeze(Object.fromEntries(sources.map(source => {
+export const artworkMasters = Object.freeze(Object.fromEntries([...sources, ...regalSources].map(source => {
   const key = `${source.artworkId}-${source.sourceSha256}.jpg`;
   return [source.artworkId, Object.freeze({
     key, sha256: source.sourceSha256, filename: source.sourceFilename,

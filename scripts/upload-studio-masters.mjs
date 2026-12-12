@@ -4,6 +4,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getStore } from '@netlify/blobs';
+import regalMasters from '../server/commerce/regal-pending-masters.json' with { type: 'json' };
 import { artworkMasters, artworkMetadata, artworkStoreName, maxArtworkBytes } from '../server/commerce/studio-artwork.mjs';
 
 class UploadError extends Error {}
@@ -77,7 +78,12 @@ export function createArtworkUploader({ siteID, token, fetcher = fetch }) {
 }
 
 async function upload() {
-  const directory = process.argv[2];
+  const [directory, collection] = process.argv.slice(2);
+  if (collection !== undefined && collection !== '--regal') throw new UploadError('Use --regal to upload only Regal masters.');
+  const masters = collection === '--regal' ? regalMasters.map(source => ({
+    key: `${source.artworkId}-${source.sourceSha256}.jpg`,
+    sha256: source.sourceSha256, filename: source.sourceFilename,
+  })) : Object.values(artworkMasters).filter(master => !regalMasters.some(source => source.sourceFilename === master.filename));
   const { NETLIFY_SITE_ID, NETLIFY_AUTH_TOKEN } = process.env;
   const siteID = NETLIFY_SITE_ID?.trim();
   const token = NETLIFY_AUTH_TOKEN?.trim();
@@ -92,7 +98,7 @@ async function upload() {
   }
 
   const verified = [];
-  for (const master of Object.values(artworkMasters)) {
+  for (const master of masters) {
     const path = join(resolve(directory), master.filename);
     const info = await lstat(path).catch(() => null);
     if (!info?.isFile() || info.size <= 0 || info.size > maxArtworkBytes) {

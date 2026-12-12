@@ -9,7 +9,7 @@ const documentFor = async page => dom(await readFile(`dist${page.path === '/' ? 
 
 test('every catalog route ships meaningful HTML, unique standard metadata, social tags and valid linked schema', async () => {
   assert.equal(pages.filter(page => !page.path.startsWith('/studio-editions/') && !page.path.startsWith('/coa/')).length, 34);
-  assert.equal(pages.filter(page => page.path.startsWith('/studio-editions/')).length, 6);
+  assert.equal(pages.filter(page => page.path.startsWith('/studio-editions/')).length, 9);
   assert(!pages.some(page => page.path.startsWith('/dev/')));
   assert(!pages.some(page => page.path === '/contact/'));
   assert.equal(metadata('/contact/').path, '/about/');
@@ -100,7 +100,7 @@ test('image sitemap agrees with rendered images, schema and public asset bytes',
   const expected = new Map([
     ['/', 2],
     ['/available-art/', 20],
-    ['/studio-editions/', 7],
+    ['/studio-editions/', 10],
     ['/collections/forest-and-flowers/', 16],
   ]);
   for (const entry of xml.querySelectorAll('url')) {
@@ -224,13 +224,19 @@ test('public build identity contains only safe release facts and matches compile
   if (info.context === 'deploy-preview' || info.branch !== 'main') assert.equal(info.analytics_build_enabled, false);
 });
 
-test('all five Studio Print pages publish ten priced variants without claiming live checkout availability', async () => {
+test('Studio Print pages publish sizes and only enabled catalog products include offers', async () => {
   const productPages = pages.filter(page => /^\/studio-editions\/[^/]+\/$/.test(page.path));
-  assert.equal(productPages.length, 5);
+  assert.equal(productPages.length, 8);
   for (const page of productPages) {
     const doc = await documentFor(page);
     const url = site + page.path;
     const copy = doc.querySelector('.studio-product').textContent;
+    const regal = /\/(sahara|navy|carnations)\/$/.test(page.path);
+    if (regal) {
+      assert.match(copy, /Online ordering is currently unavailable/);
+      assert.match(copy, /Clean Print View/);
+      assert.equal(doc.querySelector('.studio-product-actions .studio-primary-action'), null);
+    }
     for (const phrase of ['Vudi Phothisuk', 'Unsigned, open-edition', 'Made to order',
       '9 × 12 inches — $45', '12 × 16 inches — $95']) {
       assert(copy.includes(phrase), `Missing ${phrase} on ${page.path}`);
@@ -254,8 +260,9 @@ test('all five Studio Print pages publish ten priced variants without claiming l
       assert.equal(variant.width.unitCode, 'INH');
       assert.equal(variant.height.unitCode, 'INH');
       assert.deepEqual(variant.isVariantOf, { '@id': group['@id'] });
-      assert.deepEqual(variant.offers, { '@type': 'Offer', url, price, priceCurrency: 'USD', description: 'Made to order.' });
-      assert(new URL(variant.image).pathname.startsWith('/studio-editions/'));
+      if (regal) assert.equal(variant.offers, undefined);
+      else assert.deepEqual(variant.offers, { '@type': 'Offer', url, price, priceCurrency: 'USD', description: 'Made to order.' });
+      assert(new URL(variant.image).pathname.startsWith(regal ? '/studio-editions/regal/' : '/studio-editions/'));
     }
   }
 });
@@ -288,11 +295,15 @@ test('Studio print and bundle offers agree with the commerce price catalog', asy
     for (const variant of group.hasVariant) {
       assert(display.textContent.includes(variant.size), path);
       const size = variant.sku.match(/(\d+x\d+)$/)?.[1];
+      if (!variant.offers) {
+        assert(display.textContent.includes('$' + catalog.prices[size] / 100), path);
+        continue;
+      }
       assert.equal(variant.offers.price, ((bundle ? catalog.bundlePrices : catalog.prices)[size] / 100).toFixed(2), path);
       assert.equal(variant.offers.priceCurrency, 'USD', path);
     }
     const defaultPrice = doc.querySelector(bundle ? '.studio-bundle .studio-price' : '.studio-product-price').textContent;
-    assert.equal(defaultPrice, '$' + Number(group.hasVariant[0].offers.price), path);
+    assert.equal(defaultPrice, '$' + Number(group.hasVariant[0].offers?.price ?? catalog.prices['9x12'] / 100), path);
   }
 });
 
