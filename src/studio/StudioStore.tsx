@@ -46,7 +46,7 @@ function ArtAtScale() {
 export function StudioListing() {
   const access = useStudioCheckout(false);
   return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art/">Available Art</Link><Link to="/collections/forest-and-flowers/">Forest &amp; Flowers</Link></nav><p className="eyebrow">Forest &amp; Flowers</p><h1>Studio Editions</h1><PrintCraft/>{access?.cart && <><ConsolidatedShipping/><StudioCart/></>}<StudioEditions title="Shop individual Studio Prints" listingLink={false} showStatus={false}/><section className="studio-editions studio-regal-listing" id="regal-studio-prints" aria-labelledby="regal-studio-title">
-    <header className="studio-section-intro"><img className="studio-regal-mark" src="/brand/msat-floral-192.webp" width="40" height="41" alt="MSAT monogram"/><h2 id="regal-studio-title">The Regal Collection</h2></header>
+    <header className="studio-section-intro"><h2 id="regal-studio-title">The Regal Collection</h2></header>
     <p>Explore three Studio Prints from The Regal Collection. Online ordering is currently unavailable.</p>
     <div className="studio-editions-grid">{regalStudioEditions.map(edition => <EditionCard key={edition.id} edition={edition} showStatus={false}/>)}</div>
   </section><ArtAtScale/></section>;
