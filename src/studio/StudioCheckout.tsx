@@ -29,10 +29,11 @@ function isReview(value: CheckoutReview) {
     value.totalCents === value.printCents + value.shippingCents + value.taxCents;
 }
 
-export function useStudioCheckout(allowInvite = true) {
+export function useStudioCheckout(allowInvite = true, enabled = true) {
   const inviteRef = useRef<string | undefined>(undefined);
   const [access, setAccess] = useState<{ invite?: string; bundles?: boolean; cart?: boolean } | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     const fragment = allowInvite ? /^#studio-test=([a-f0-9]{64})$/.exec(window.location.hash)?.[1] : undefined;
     if (fragment) {
       inviteRef.current = fragment;
@@ -50,7 +51,7 @@ export function useStudioCheckout(allowInvite = true) {
       })
       .catch(() => {});
     return () => request.abort();
-  }, [allowInvite]);
+  }, [allowInvite, enabled]);
   return access;
 }
 

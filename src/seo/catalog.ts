@@ -3,7 +3,7 @@ import { studioGallery, studioPrimaryImage } from '../studio/gallery';
 import { collections, informationPages } from '../data';
 import { forestCollection } from '../forest/collection';
 import { primaryForestImage } from '../forest/types';
-import { studioCollectionBundle, studioEditions, studioArtwork, studioProductPath, studioOriginalPath, studioBase, studioEditionTerms, studioPrice, studioSizes } from '../studio/editions';
+import { regalStudioEditions, studioCollectionBundle, studioEditions, studioArtwork, studioProductPath, studioOriginalPath, studioBase, studioEditionTerms, studioPrice, studioSizes } from '../studio/editions';
 import previews from '../../scripts/sharing-previews.json';
 import { certificateRecords } from '../coa/records';
 
@@ -23,10 +23,12 @@ const forestImage = (art: (typeof forestCollection.artworks)[number]) => {
   const image = primaryForestImage(art);
   return { src: image.variants.at(-1)!.src, alt: image.alt };
 };
-const printImages = studioEditions.map(edition => {
+const allPrintEditions = [...studioEditions, ...regalStudioEditions];
+const printImages = allPrintEditions.map(edition => {
   const image = studioPrimaryImage(edition);
   return { src: image.variants.at(-1)!.src, alt: image.alt };
 });
+const forestPrintImages = printImages.slice(0, studioEditions.length);
 const bundleImages = studioCollectionBundle.options.map(({ galleryWallImage }) => ({
   src: galleryWallImage.variants.at(-1)!.src, alt: galleryWallImage.alt,
 }));
@@ -34,7 +36,7 @@ const motherNature = forestCollection.artworks.find(art => art.id === 'mother-na
 const availableImages = [
   ...forestCollection.artworks.filter(art => art.availability !== 'not-for-sale').map(forestImage),
   ...collections.flatMap(collection => collection.artworks.filter(art => art.availability === 'available').map(art => art.image)),
-  ...printImages,
+  ...forestPrintImages,
   bundleImages[0],
 ];
 export const pages: SeoPage[] = [
@@ -77,23 +79,24 @@ for (const collection of collections) {
       images: [art.image], graph: [artwork], legacy: art.sourceUrl ? new URL(art.sourceUrl).pathname : undefined,
     }));
   }
-  pages.push(page(base, collection.name, forest ? 'Explore Vudi Phothisuk’s Forest & Flowers originals and shop individual made-to-order Studio Prints online.' : collection.summary, { images: [...works.map(art => art.image), ...(forest ? [...printImages, bundleImages[0]] : [])], graph: [{
+  pages.push(page(base, collection.name, forest ? 'Explore Vudi Phothisuk’s Forest & Flowers originals and shop individual made-to-order Studio Prints online.' : collection.summary, { images: [...works.map(art => art.image), ...(forest ? [...forestPrintImages, bundleImages[0]] : [])], graph: [{
     '@type': 'CollectionPage', '@id': absolute(canonicalPath(base)) + '#webpage', url: absolute(canonicalPath(base)), name: collection.name,
     mainEntity: { '@type': 'ItemList', itemListElement: items },
   }] }));
 }
 const printItems: Node[] = [];
-for (const edition of studioEditions) {
+for (const edition of allPrintEditions) {
   const art = studioArtwork(edition);
   const photo = studioPrimaryImage(edition);
   const image = { src: photo.variants.at(-1)!.src, alt: photo.alt };
   const path = studioProductPath(edition);
   const url = absolute(path);
-  const description = `${art.title}, an unsigned, open-edition Studio Print by Vudi Phothisuk. ${studioSizes.map(size => `${size.label} at ${studioPrice(size.priceCents)}`).join(' or ')}. Made to order.${edition.contribution ? ` ${contributionSummary(edition.contribution)}` : ''}`;
+  const description = `${art.title}, an unsigned, open-edition Studio Print by Vudi Phothisuk. ${studioSizes.map(size => `${size.label} at ${studioPrice(size.priceCents)}`).join(' or ')}. ${edition.originalPreview ? 'Online ordering is currently unavailable.' : 'Made to order.'}${edition.contribution ? ` ${contributionSummary(edition.contribution)}` : ''}`;
   const groupId = url + '#print';
   const brand = { '@type': 'Brand', name: 'Vudi Phothisuk Art' };
   const source = { '@id': absolute(studioOriginalPath(edition)) + '#artwork' };
   pages.push(page(path, `${art.title} — Studio Print`, description, {
+    ...(edition.originalPreview && { sharingPreviewPath: studioOriginalPath(edition).slice(0, -1) }),
     images: [image, ...studioGallery(edition).map(view => ({ src: view.image.variants.at(-1)!.src, alt: view.image.alt }))], graph: [{
       '@type': 'ProductGroup', '@id': groupId, productGroupID: edition.artworkId,
       name: art.title + ' — Studio Print', url, description, image: absolute(image.src), brand,
@@ -107,7 +110,7 @@ for (const edition of studioEditions) {
         height: { '@type': 'QuantitativeValue', value: size.height, unitCode: 'INH' },
         isVariantOf: { '@id': groupId }, isRelatedTo: source,
         // Offer the published price without asserting that live checkout is open.
-        offers: { '@type': 'Offer', url, price: (size.priceCents / 100).toFixed(2), priceCurrency: 'USD', description: studioEditionTerms.status + '.' },
+        ...(!edition.originalPreview && { offers: { '@type': 'Offer', url, price: (size.priceCents / 100).toFixed(2), priceCurrency: 'USD', description: studioEditionTerms.status + '.' } }),
       })),
     }],
   }));
@@ -115,7 +118,7 @@ for (const edition of studioEditions) {
 }
 const studioUrl = absolute(studioBase + '/');
 const bundleDescription = 'Five unsigned, open-edition, unframed Studio Prints by Vudi Phothisuk. Each collection contains one of each Forest & Flowers Studio Print in the selected size.';
-pages.push(page(studioBase, 'Forest & Flowers — Studio Editions', 'Shop five individual Forest & Flowers Studio Prints by Vudi Phothisuk. Explore the Complete Studio Collection with all five artworks in one size.', {
+pages.push(page(studioBase, 'Studio Editions — Forest & Flowers and The Regal Collection', 'Explore Studio Prints by Vudi Phothisuk from Forest & Flowers and The Regal Collection, including the complete Forest & Flowers set.', {
   images: [...printImages, ...bundleImages],
   graph: [
     { '@type': 'CollectionPage', '@id': studioUrl + '#webpage', url: studioUrl, name: 'Studio Editions', mainEntity: { '@type': 'ItemList', itemListElement: printItems } },

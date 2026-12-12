@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { StudioProduct, StudioListing } from './studio/StudioStore';
-import { studioArtwork, studioEditions, studioSizes } from './studio/editions';
+import { regalStudioEditions, studioArtwork, studioEditions, studioSizes } from './studio/editions';
 import { metadata } from './seo/catalog';
 import { AvailableArt } from './pages/AvailableArt';
 afterEach(cleanup);
@@ -43,7 +43,7 @@ it('serves all five distinct product pages with confirmed size pricing and no ch
 });
 it('links listing cards to standalone products and rejects unknown products',()=>{
  const view=render(<MemoryRouter><StudioListing/></MemoryRouter>);
- expect(screen.getAllByRole('article')).toHaveLength(5);
+ expect(screen.getAllByRole('article')).toHaveLength(8);
  screen.getAllByRole('article').forEach(card=>expect(card.querySelector('a')?.getAttribute('href')).toMatch(/^\/studio-editions\/[^/]+\/$/));view.unmount();
  render(<MemoryRouter initialEntries={['/studio-editions/missing/']}><Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes></MemoryRouter>);
  expect(screen.getByRole('heading',{name:'Page not found.'})).toBeTruthy();
@@ -130,5 +130,24 @@ it('caps Add to cart at ten prints across artworks and sizes with a bulk inquiry
   } finally {
     localStorage.removeItem(key);
     vi.unstubAllGlobals();
+  }
+});
+
+it('shows Regal prices and references without requesting or exposing checkout', () => {
+  const fetch = vi.spyOn(globalThis, 'fetch');
+  try {
+    for (const edition of regalStudioEditions) {
+      const view = render(<MemoryRouter initialEntries={[`/studio-editions/${edition.artworkId}/`]}><Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes></MemoryRouter>);
+      expect(screen.getByText('Online ordering is currently unavailable.')).toBeTruthy();
+      expect(screen.getByText('Original painting shown. Final print presentation is pending approval.')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'View the original painting' }).getAttribute('href')).toBe(`/collections/regal-collection/${edition.artworkId}/`);
+      expect(view.container.querySelector('.studio-primary-action, .studio-checkout')).toBeNull();
+      fireEvent.click(screen.getByRole('radio', { name: '12 × 16 inches — $95' }));
+      expect(view.container.querySelector('.studio-product-price')?.textContent).toBe('$95');
+      view.unmount();
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    fetch.mockRestore();
   }
 });

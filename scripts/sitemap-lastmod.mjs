@@ -29,7 +29,8 @@ const dates = new Map([
   [forest + 'moss-and-mushrooms/', '2026-12-04'], // 107cf9d: confirmed dimensions
   ...['blooming-desire', 'gilded-bloom', 'wild-tiger-lilies'].map(slug => [forest + slug + '/', '2026-11-17']), // d5c3ed3: approved prices
   ...dated(forest, prints, recent), // e379d15: print offers on artwork pages
-  [studio, recent], // 8a8e389: listing copy
+  [studio, '2026-12-11'],
+  ...dated(studio, ['sahara', 'navy', 'carnations'], '2026-12-11'),
   ...dated(studio, prints, recent), // e379d15: product presentation
   ...dated(coa, [...prints, ...additionalOriginals].map(slug => slug + '/original'), recent),
   ...dated(coa, prints.map(slug => slug + '/collectors-edition'), recent), // 6f4f0c2: certificate share metadata

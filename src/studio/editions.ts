@@ -1,5 +1,6 @@
 import { forestCollection } from '../forest/collection';
-import type { ForestCollectionData, ForestImage } from '../forest/types';
+import regal from '../regal.json';
+import type { ForestArtwork, ForestImage } from '../forest/types';
 import { studioContributions, type ContributionIntention } from './contributions';
 import catalog from '../../server/commerce/studio-catalog.json';
 import printPhotographs from './print-photographs.json';
@@ -23,7 +24,7 @@ export const studioEditionTerms = {
   status: 'Made to order',
   description: 'Unsigned, open-edition reproduction',
 } as const;
-type StudioPrintCollection = Pick<ForestCollectionData, 'title' | 'artworks'> & { path: string };
+type StudioPrintCollection = { title: string; path: string; artworks: readonly ForestArtwork[] };
 const forestPrintCollection: StudioPrintCollection = {
   title: forestCollection.title, artworks: forestCollection.artworks, path: '/collections/forest-and-flowers/',
 };
@@ -33,6 +34,7 @@ export type StudioEdition = {
   artworkId: string;
   collection: StudioPrintCollection;
   contribution?: ContributionIntention;
+  originalPreview?: ForestImage;
 };
 export const studioEditions: readonly StudioEdition[] = [
   { id: 'studio-mother-nature', artworkId: 'mother-nature', collection: forestPrintCollection },
@@ -41,6 +43,26 @@ export const studioEditions: readonly StudioEdition[] = [
   { id: 'studio-75-leaves', artworkId: '75-leaves', collection: forestPrintCollection, contribution: studioContributions['75-leaves'] },
   { id: 'studio-a-forest-forgotten', artworkId: 'a-forest-forgotten', collection: forestPrintCollection, contribution: studioContributions['a-forest-forgotten'] },
 ];
+const regalPrintCollection: StudioPrintCollection = {
+  title: 'The Regal Collection', path: '/collections/regal-collection/', artworks: regal.artworks.map(artwork => ({
+    ...artwork, copyStatus: 'published', images: [],
+    availability: artwork.availability === 'sold' ? 'not-for-sale' : 'provisional', availabilityNote: '',
+  })),
+};
+export const regalStudioEditions: readonly StudioEdition[] = ['sahara', 'navy', 'carnations'].map(slug => {
+  const artwork = regal.artworks.find(art => art.slug === slug)!;
+  return {
+    id: `studio-regal-${slug}`, artworkId: slug, collection: regalPrintCollection,
+    originalPreview: {
+      id: `regal-${slug}-original-reference`, role: 'full', alt: artwork.image.alt,
+      variants: artwork.image.srcSet.split(', ').map(entry => {
+        const [src, descriptor] = entry.split(' ');
+        const width = Number.parseInt(descriptor, 10);
+        return { key: descriptor, src, width, height: width * artwork.image.height / artwork.image.width };
+      }),
+    },
+  };
+});
 const bundleEditions = catalog.bundleArtworkIds.map(artworkId => {
   const edition = studioEditions.find(item => item.artworkId === artworkId);
   if (!edition) throw new Error(`Missing Studio bundle artwork: ${artworkId}`);
@@ -75,11 +97,11 @@ export const studioCollectionBundle = {
   }),
 } as const;
 export function studioArtwork(edition: StudioEdition) {
-  const artwork = edition.collection.artworks.find(art => art.id === edition.artworkId);
+  const artwork = edition.collection.artworks.find(art => art.id === edition.artworkId || (edition.originalPreview && art.slug === edition.artworkId));
   if (!artwork) throw new Error(`Missing Studio Edition source artwork: ${edition.artworkId}`);
   return artwork;
 }
-export function studioEditionFor(artworkId: string) { return studioEditions.find(edition => edition.artworkId === artworkId); }
+export function studioEditionFor(artworkId: string) { return studioEditions.find(edition => edition.artworkId === artworkId) ?? regalStudioEditions.find(edition => edition.artworkId === artworkId); }
 export function studioPrice(cents: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: studioEditionTerms.currency, minimumFractionDigits: 0 }).format(cents / 100);
 }
