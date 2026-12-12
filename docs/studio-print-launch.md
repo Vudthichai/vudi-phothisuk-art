@@ -308,5 +308,42 @@ node scripts/upload-studio-masters.mjs "/absolute/path/to/private/Regal JPEGs" -
 
 The uploader verifies all three files before writing, stores by artwork and
 checksum in the existing private Blob store, and reads each file back to verify
-the stored bytes. The pending manifest is separate from the live artwork registry
-and checkout allowlist. Uploading these files alone cannot open checkout.
+the stored bytes. The Regal manifest registers the private artwork by checksum. The server
+requires `STUDIO_REGAL_ENABLED=true` in live Production before it accepts
+Regal reviews or creates payment links. Uploading these files alone cannot open checkout.
+
+
+After the approved release is deployed, keep `STUDIO_REGAL_ENABLED` unset
+and run the production preflight from a trusted terminal:
+
+```sh
+python3 - <<'PYTHON'
+import getpass
+import json
+import urllib.error
+import urllib.request
+
+token = getpass.getpass("Studio admin token: ")
+request = urllib.request.Request(
+    "https://vudiphothisukart.com/api/studio-print/admin",
+    data=b'{"action":"preflight-regal"}',
+    headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+)
+try:
+    response = urllib.request.urlopen(request, timeout=60)
+except urllib.error.HTTPError as error:
+    response = error
+with response:
+    result = json.load(response)
+    print("HTTP", response.status)
+    print(json.dumps(result, indent=2))
+    if response.status != 200 or not result.get("ok") or len(result.get("checks", [])) != 6:
+        raise SystemExit(1)
+PYTHON
+```
+
+This action reads the private artwork without returning bytes or asset URLs, validates the
+Prodigi catalogue variants and Standard quote for a Pennsylvania destination, and calls
+Square's calculation endpoint without creating an order or payment link. Verify all six
+rows before requesting activation. The code rejects FOREST40 on any order containing
+a Regal print, including mixed carts.

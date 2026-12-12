@@ -133,8 +133,8 @@ it('caps Add to cart at ten prints across artworks and sizes with a bulk inquiry
   }
 });
 
-it('shows Regal prices and references without requesting or exposing checkout', () => {
-  const fetch = vi.spyOn(globalThis, 'fetch');
+it('shows Regal prices and references without exposing checkout when the Regal gate is off', () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({mode: 'live', checkout: true, cart: true})));
   try {
     for (const edition of regalStudioEditions) {
       const view = render(<MemoryRouter initialEntries={[`/studio-editions/${edition.artworkId}/`]}><Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes></MemoryRouter>);
@@ -146,7 +146,7 @@ it('shows Regal prices and references without requesting or exposing checkout', 
       expect(view.container.querySelector('.studio-product-price')?.textContent).toBe('$95');
       view.unmount();
     }
-    expect(fetch).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalled();
   } finally {
     fetch.mockRestore();
   }

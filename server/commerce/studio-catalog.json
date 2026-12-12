@@ -13,6 +13,7 @@
     "75-leaves": "75 Leaves",
     "a-forest-forgotten": "A Forest Forgotten"
   },
+  "regalArtworks": { "sahara": "Sahara", "navy": "Navy", "carnations": "Carnations" },
   "variants": {
     "9x12": "GLOBAL-PAP-9X12",
     "12x16": "GLOBAL-PAP-12X16"

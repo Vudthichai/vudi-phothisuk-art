@@ -83,7 +83,7 @@ async function upload() {
   const masters = collection === '--regal' ? regalMasters.map(source => ({
     key: `${source.artworkId}-${source.sourceSha256}.jpg`,
     sha256: source.sourceSha256, filename: source.sourceFilename,
-  })) : Object.values(artworkMasters);
+  })) : Object.values(artworkMasters).filter(master => !regalMasters.some(source => source.sourceFilename === master.filename));
   const { NETLIFY_SITE_ID, NETLIFY_AUTH_TOKEN } = process.env;
   const siteID = NETLIFY_SITE_ID?.trim();
   const token = NETLIFY_AUTH_TOKEN?.trim();

@@ -47,7 +47,7 @@ export function StudioListing() {
   const access = useStudioCheckout(false);
   return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art/">Available Art</Link><Link to="/collections/forest-and-flowers/">Forest &amp; Flowers</Link></nav><p className="eyebrow">Forest &amp; Flowers</p><h1>Studio Editions</h1><PrintCraft/>{access?.cart && <><ConsolidatedShipping/><StudioCart/></>}<StudioEditions title="Shop individual Studio Prints" listingLink={false} showStatus={false}/><section className="studio-editions studio-regal-listing" id="regal-studio-prints" aria-labelledby="regal-studio-title">
     <header className="studio-section-intro"><h2 id="regal-studio-title">The Regal Collection</h2></header>
-    <p>Explore three Studio Prints from The Regal Collection. Online ordering is currently unavailable.</p>
+    <p>Explore three Studio Prints from The Regal Collection. {!access?.regal && 'Online ordering is currently unavailable.'}</p>
     <div className="studio-editions-grid">{regalStudioEditions.map(edition => <EditionCard key={edition.id} edition={edition} showStatus={false}/>)}</div>
   </section><ArtAtScale/></section>;
 }
@@ -74,10 +74,10 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
   const image = views[viewIndex].image;
   const [open, setOpen] = useState(false);
   const selected = studioSizes.find(option => option.id === size)!;
-  const access = useStudioCheckout(true, !edition.pendingPrintPreview);
+  const access = useStudioCheckout(!edition.pendingPrintPreview);
   const { lines, setQuantity } = useStudioCart();
   const [added, setAdded] = useState('');
-  const checkoutAvailable = !edition.pendingPrintPreview && access && (!access.invite || (edition.artworkId === 'mother-nature' && size === '9x12'));
+  const checkoutAvailable = access && (!edition.pendingPrintPreview || access.regal) && (!access.invite || (edition.artworkId === 'mother-nature' && size === '9x12'));
   function selectSize(sizeId: string) {
     const nextSize = studioSizes.find(option => option.id === sizeId);
     if (nextSize && sizeId !== size) trackPrint('select_print_size', edition.artworkId, artwork.title, sizeId, nextSize.priceCents);
@@ -131,7 +131,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
         <p className="studio-product-intro">{introduction}</p>
         <StudioGivingSummary edition={edition}/>
         <SizeOptions size={size} onSizeChange={selectSize}/>
-        {edition.pendingPrintPreview && <p>Online ordering is currently unavailable.</p>}
+        {edition.pendingPrintPreview && !checkoutAvailable && <p>Online ordering is currently unavailable.</p>}
         <div className="studio-product-actions">
           {cartAvailable && <>
             <button type="button" className="studio-primary-action" onClick={addToCart}

@@ -1,3 +1,4 @@
+import catalog from '../../server/commerce/studio-catalog.json';
 import { checkoutAnalytics, trackPrint } from '../analytics/tracker';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -31,7 +32,7 @@ function isReview(value: CheckoutReview) {
 
 export function useStudioCheckout(allowInvite = true, enabled = true) {
   const inviteRef = useRef<string | undefined>(undefined);
-  const [access, setAccess] = useState<{ invite?: string; bundles?: boolean; cart?: boolean } | null>(null);
+  const [access, setAccess] = useState<{ invite?: string; bundles?: boolean; cart?: boolean; regal?: boolean } | null>(null);
   useEffect(() => {
     if (!enabled) return;
     const fragment = allowInvite ? /^#studio-test=([a-f0-9]{64})$/.exec(window.location.hash)?.[1] : undefined;
@@ -46,7 +47,7 @@ export function useStudioCheckout(allowInvite = true, enabled = true) {
         if (!response.ok) return;
         const result = await response.json();
         if (result.checkout === true && (result.mode === 'live' || (result.mode === 'live-test' && invite))) {
-          setAccess(result.mode === 'live-test' ? { invite } : { bundles: result.bundles === true, cart: result.cart === true });
+          setAccess(result.mode === 'live-test' ? { invite } : { bundles: result.bundles === true, cart: result.cart === true, regal: result.regal === true });
         }
       })
       .catch(() => {});
@@ -126,7 +127,7 @@ export function StudioCheckout({ artwork, title, size, invite, bundleTitles, car
         <label>State abbreviation <input name="state" autoComplete="address-level1" pattern="[A-Za-z]{2}" maxLength={2} required/></label>
         <label>ZIP code <input name="zip" autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" maxLength={10} required/></label>
       </div>
-      {!invite && !bundleTitles && <label>Promotional code <input name="promotionCode" autoComplete="off" maxLength={32} spellCheck={false}/></label>}
+      {!invite && !bundleTitles && !Object.hasOwn(catalog.regalArtworks, artwork) && !cart?.some(line => Object.hasOwn(catalog.regalArtworks, line.artwork)) && <label>Promotional code <input name="promotionCode" autoComplete="off" maxLength={32} spellCheck={false}/></label>}
       {currentQuote && bundleTitles && <div><p>Includes one of each artwork in {size.label}</p><ul>{bundleTitles.map(artwork => <li key={artwork}>{artwork}</li>)}</ul></div>}
       {cart && currentQuote?.lines && <ul aria-label="Reviewed prints">{currentQuote.lines.map(line => {
         const edition = studioEditionFor(line.artwork);
