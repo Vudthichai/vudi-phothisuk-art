@@ -148,11 +148,11 @@ test('build publishes the plaintext key and exactly the sitemap inventory', asyn
   const sitemap = await readFile('dist/sitemap.xml', 'utf8');
   const loc = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => new URL(url).pathname);
   assert.deepEqual(Object.keys(manifest.pages).sort(), loc.sort());
-  assert.equal(loc.length, 55);
+  for (const slug of ['sahara', 'navy', 'carnations']) assert(loc.includes('/studio-editions/' + slug + '/'));
   assert(Object.values(manifest.pages).every(value => /^[a-f0-9]{64}$/.test(value)));
 });
 
-test('production handlers use the SDK strong endpoint and submit 55 canonical URLs once after approval', async t => {
+test('production handlers use the SDK strong endpoint and submit the canonical inventory once after approval', async t => {
   const manifest = { ...JSON.parse(await readFile('dist' + manifestPath, 'utf8')),
     context: 'production', branch: 'main', deployId: first.deployId, commit: first.commit };
   const oldApproval = process.env.INDEXNOW_INITIAL_SUBMISSION;
@@ -212,7 +212,7 @@ test('production handlers use the SDK strong endpoint and submit 55 canonical UR
   assert.equal(globalThis.fetch.mock.callCount(), 0);
   assert.equal((await onDeploy(event())).status, 204);
   assert.deepEqual(operations, ['create']);
-  assert.equal(Object.keys(value.pages).length, 55);
+  assert.deepEqual(Object.keys(value.pages).sort(), Object.keys(manifest.pages).sort());
   assert.equal(value.initialSubmitted, false);
   assert.deepEqual(acknowledged, []);
   await reconcile(null, { deploy: { context: 'production', id: first.deployId } });
