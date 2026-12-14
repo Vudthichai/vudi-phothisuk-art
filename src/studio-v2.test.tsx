@@ -24,7 +24,9 @@ it('keeps unapproved mockups out of galleries and cards, without substituting or
  expect(studioGallery(edition).some(v=>v.id==='pending-wall')).toBe(false);
  expect(studioGallery(edition).map(v=>v.kind)).toEqual(['reference','clean']);
  const {container}=render(<MemoryRouter><StudioEditions/></MemoryRouter>);
- expect(container.querySelectorAll('.has-lifestyle')).toHaveLength(0);expect(container.querySelectorAll('.studio-editions-grid img')).toHaveLength(5);
+ expect(container.querySelectorAll('.has-lifestyle')).toHaveLength(5);
+ expect(container.querySelectorAll('.studio-editions-grid .studio-edition-image > img')).toHaveLength(5);
+ expect(container.querySelector('.studio-card-lifestyle source')?.getAttribute('srcset')).toContain('/studio-editions/exact-gallery/mother-nature-1122.webp');
 });
 it('supports approved extra gallery views with explicit touch/keyboard controls',()=>{
  const edition=studioEditions[0];
