@@ -14,7 +14,7 @@ it('presents only the five approved reproductions with authentic photographs and
     expect(within(card).queryByText('Made to order')).toBeNull();
     expect(card.querySelector('.studio-edition-copy')?.textContent?.startsWith(`${studioArtwork(studioEditions[index]).title}Studio PrintStarting at $45`)).toBe(true);
     const artwork = studioArtwork(studioEditions[index]);
-    expect(within(card).getByRole('img').getAttribute('src')).toBe(`/studio-editions/exact-gallery/${artwork.id}-1122.webp`);
+    expect(within(card).getByRole('img').getAttribute('src')).toBe(`/studio-editions/${artwork.id}-print-1920.webp`);
     expect(studioPrintImage(studioEditions[index]).variants.map(v => v.src)).toEqual([640,1280,1920].map(size => `/studio-editions/${artwork.id}-print-${size}.webp`));
     expect(within(card).getByRole('link',{name:artwork.title}).getAttribute('href')).toBe(`/studio-editions/${artwork.id}/`);
   });

@@ -98,7 +98,8 @@ export function studioPrice(cents: number) {
 }
 
 /** Artist-supplied print designs only; never fall back to original painting photos. */
-export function studioPrintImage(edition: Pick<StudioEdition, 'artworkId'>): ForestImage {
+export function studioPrintImage(edition: Pick<StudioEdition, 'artworkId' | 'pendingPrintPreview'>): ForestImage {
+  if (edition.pendingPrintPreview) return edition.pendingPrintPreview;
   const photograph = printPhotographs[edition.artworkId as keyof typeof printPhotographs];
   if (!photograph) throw new Error(`Missing approved Studio print photograph: ${edition.artworkId}`);
   return { ...photograph, role: 'full' };

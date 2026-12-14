@@ -4,7 +4,8 @@
 .studio-section-intro h2 { font-size: clamp(34px,4vw,48px); margin: 0; }
 .studio-editions-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 54px 36px; }
 .studio-edition-card { min-width: 0; }
-.studio-edition-image { position: relative; display: block; aspect-ratio: 3/4; }
+.studio-edition-image { position: relative; display: block; aspect-ratio: 4/5; }
+.studio-edition-image > img { filter: drop-shadow(0 7px 11px rgb(30 35 25 / 14%)) drop-shadow(0 2px 3px rgb(30 35 25 / 10%)); }
 .studio-edition-image img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
 .studio-edition-copy { padding-top: 22px; }
 .studio-edition-copy h3 { font-size: clamp(26px,3vw,34px); margin-bottom: 12px; }
@@ -24,13 +25,16 @@
 .studio-edition-panel .text-link { display:inline-block;min-height:44px;padding:12px 0;margin-top:8px; }
 @media(max-width:700px) { .studio-edition-panel { grid-template-columns:minmax(80px,110px) minmax(0,1fr);gap:20px; }.studio-edition-panel .eyebrow { font-size:9px; }.studio-edition-panel h2 { font-size:24px; } }
 .studio-card-lifestyle { position:absolute;inset:0;opacity:0;pointer-events:none; }
-@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) { .studio-card-lifestyle { transition:opacity .3s ease; }.has-lifestyle:hover>.studio-card-lifestyle { opacity:1; } }
-.has-lifestyle:focus-visible>.studio-card-lifestyle { opacity:1; }
-.studio-edition-image { aspect-ratio:4/5; }
+@media (hover: hover) and (pointer: fine) {
+  .has-lifestyle:is(:hover, :focus-visible) > .studio-card-lifestyle { opacity: 1; }
+  .has-lifestyle:is(:hover, :focus-visible) > img { opacity: 0; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .has-lifestyle > img, .studio-card-lifestyle { transition: opacity 250ms ease; }
+}
 /* One restrained presentation shadow wherever a Studio Edition is shown.
    The richer frame/cast shadows live in the actual mockup files, including zoom. */
 .studio-product-image>img,
-.studio-edition-image>img,
 .studio-card-lifestyle>img,
 .studio-preview-image>img,
 .studio-print-neighbor>img,

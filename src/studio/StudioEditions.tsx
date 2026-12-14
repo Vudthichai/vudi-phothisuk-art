@@ -3,10 +3,15 @@ import { trackPrint } from '../analytics/tracker';
 import { contributionCardLine } from './contributions';
 import { Link } from 'react-router-dom';
 import { studioGallery, studioPrimaryImage } from './gallery';
+import { artworkImageDeterrents } from '../forest/artworkImageDeterrents';
 import { ForestPhotograph } from '../forest/ForestPhotograph';
-import { regalStudioEditions, studioArtwork, studioCollectionBundle, studioEditionFor, studioEditions, studioEditionTerms, studioPrice, studioBase, studioProductPath, studioPrintShopLabel, studioSizes, type StudioEdition } from './editions';
+import { regalStudioEditions, studioArtwork, studioCollectionBundle, studioEditionFor, studioEditions, studioEditionTerms, studioPrice, studioBase, studioProductPath, studioPrintImage, studioPrintShopLabel, studioSizes, type StudioEdition } from './editions';
 import { StudioCheckout, useStudioCheckout } from './StudioCheckout';
 import './StudioEditions.css';
+
+const cardImageSizes = '(max-width:700px) 86vw, (max-width:1000px) 40vw, 27vw';
+const hoverMedia = '(hover: hover) and (pointer: fine)';
+const transparentPixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 function PrintStartingPrice() {
   return <p className="studio-price-status"><span className="studio-price">Starting at {studioPrice(studioEditionTerms.priceCents)}</span></p>;
@@ -14,10 +19,17 @@ function PrintStartingPrice() {
 export function EditionCard({ edition }: { edition: StudioEdition }) {
   const artwork = studioArtwork(edition);
   const path = studioProductPath(edition);
-  const lifestyle = studioGallery(edition).find(view => view.kind === 'lifestyle');
+  const lifestyle = studioGallery(edition, '12x16')
+    .find(view => view.approval === 'artist-approved' && (view.kind === 'lifestyle' || view.kind === 'reference'))?.image;
+  const largestLifestyle = lifestyle?.variants.at(-1);
   return <article className="studio-edition-card" aria-labelledby={`${edition.id}-title`}>
     <Link className={`studio-edition-image${lifestyle ? ' has-lifestyle' : ''}`} to={path} aria-label={`View Studio Print information for ${artwork.title}`}>
-      <ForestPhotograph image={studioPrimaryImage(edition)} sizes="(max-width:700px) 86vw, (max-width:1000px) 40vw, 27vw"/>{lifestyle && <span className="studio-card-lifestyle" aria-hidden="true"><ForestPhotograph image={{...lifestyle.image,alt:''}} sizes="(max-width:700px) 86vw, 27vw"/></span>}
+      <ForestPhotograph image={studioPrintImage(edition)} sizes={cardImageSizes}/>
+      {lifestyle && largestLifestyle && <picture className="studio-card-lifestyle" aria-hidden="true">
+        <source media={hoverMedia} sizes={cardImageSizes} srcSet={lifestyle.variants.map(image => `${image.src} ${image.width}w`).join(', ')}/>
+        <img {...artworkImageDeterrents} src={transparentPixel} alt="" width={largestLifestyle.width}
+          height={largestLifestyle.height} loading="lazy" decoding="async"/>
+      </picture>}
     </Link>
     <div className="studio-edition-copy"><h3 id={`${edition.id}-title`}><Link to={path}>{artwork.title}</Link></h3><p className="studio-card-identification">{studioEditionTerms.label}</p><PrintStartingPrice/>{edition.contribution && <p className="studio-card-giving">{contributionCardLine(edition.contribution)}</p>}<Link className="text-link studio-shop-link" to={path}>{edition.pendingPrintPreview ? `View ${artwork.title} Studio Print` : studioPrintShopLabel(artwork.title)}</Link></div>
   </article>;

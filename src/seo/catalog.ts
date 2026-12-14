@@ -3,7 +3,7 @@ import { studioGallery, studioPrimaryImage } from '../studio/gallery';
 import { collections, informationPages } from '../data';
 import { forestCollection } from '../forest/collection';
 import { primaryForestImage } from '../forest/types';
-import { regalStudioEditions, studioCollectionBundle, studioEditions, studioArtwork, studioProductPath, studioOriginalPath, studioBase, studioEditionTerms, studioPrice, studioSizes } from '../studio/editions';
+import { regalStudioEditions, studioCollectionBundle, studioEditions, studioArtwork, studioProductPath, studioOriginalPath, studioBase, studioEditionTerms, studioPrice, studioPrintImage, studioSizes } from '../studio/editions';
 import previews from '../../scripts/sharing-previews.json';
 import { certificateRecords } from '../coa/records';
 
@@ -25,7 +25,7 @@ const forestImage = (art: (typeof forestCollection.artworks)[number]) => {
 };
 const allPrintEditions = [...studioEditions, ...regalStudioEditions];
 const printImages = allPrintEditions.map(edition => {
-  const image = studioPrimaryImage(edition);
+  const image = studioPrintImage(edition);
   return { src: image.variants.at(-1)!.src, alt: image.alt };
 });
 const forestPrintImages = printImages.slice(0, studioEditions.length);

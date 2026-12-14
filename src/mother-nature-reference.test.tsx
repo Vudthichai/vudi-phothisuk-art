@@ -60,9 +60,12 @@ it('synchronizes the size selector and each product room image while retaining a
   view.unmount();
  }
 });
-it('uses only reviewed composites for all five cards, without generic-room hover alternates',()=>{
+it('uses clean prints and reviewed 12 × 16 room previews on all five cards',()=>{
  const {container}=render(<MemoryRouter><StudioEditions/></MemoryRouter>);
  const cards=[...container.querySelectorAll('article')];expect(cards).toHaveLength(5);
- cards.forEach((card,index)=>expect(card.querySelector('.studio-edition-image>img')?.getAttribute('src')).toBe(`/studio-editions/exact-gallery/${studioEditions[index].artworkId}-1122.webp`));
- expect(container.querySelector('.studio-card-lifestyle')).toBeNull();
+ cards.forEach((card,index)=>{
+  const { artworkId } = studioEditions[index];
+  expect(card.querySelector('.studio-edition-image>img')?.getAttribute('src')).toBe(`/studio-editions/${artworkId}-print-1920.webp`);
+  expect(card.querySelector('.studio-card-lifestyle source')?.getAttribute('srcset')).toContain(`/studio-editions/exact-gallery/${artworkId}-1122.webp`);
+ });
 });
