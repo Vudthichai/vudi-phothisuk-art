@@ -99,7 +99,7 @@ test('image sitemap agrees with rendered images, schema and public asset bytes',
   const imageNamespace = 'http://www.google.com/schemas/sitemap-image/1.1';
   const expected = new Map([
     ['/', 2],
-    ['/available-art/', 20],
+    ['/available-art/', 23],
     ['/studio-editions/', 10],
     ['/collections/forest-and-flowers/', 16],
   ]);
@@ -224,7 +224,7 @@ test('public build identity contains only safe release facts and matches compile
   if (info.context === 'deploy-preview' || info.branch !== 'main') assert.equal(info.analytics_build_enabled, false);
 });
 
-test('Studio Print pages publish sizes and only enabled catalog products include offers', async () => {
+test('Studio Print pages publish accurate size offers without unverified availability', async () => {
   const productPages = pages.filter(page => /^\/studio-editions\/[^/]+\/$/.test(page.path));
   assert.equal(productPages.length, 8);
   for (const page of productPages) {
@@ -233,7 +233,7 @@ test('Studio Print pages publish sizes and only enabled catalog products include
     const copy = doc.querySelector('.studio-product').textContent;
     const regal = /\/(sahara|navy|carnations)\/$/.test(page.path);
     if (regal) {
-      assert.match(copy, /Online ordering is currently unavailable/);
+      assert.doesNotMatch(copy, /Online ordering is currently unavailable/);
       assert.match(copy, /Clean Print View/);
       assert.equal(doc.querySelector('.studio-product-actions .studio-primary-action'), null);
     }
@@ -260,8 +260,8 @@ test('Studio Print pages publish sizes and only enabled catalog products include
       assert.equal(variant.width.unitCode, 'INH');
       assert.equal(variant.height.unitCode, 'INH');
       assert.deepEqual(variant.isVariantOf, { '@id': group['@id'] });
-      if (regal) assert.equal(variant.offers, undefined);
-      else assert.deepEqual(variant.offers, { '@type': 'Offer', url, price, priceCurrency: 'USD', description: 'Made to order.' });
+      assert.deepEqual(variant.offers, { '@type': 'Offer', url, price, priceCurrency: 'USD', description: 'Made to order.', ...(regal && { '@id': url + '#offer-' + width + 'x' + height }) });
+      assert.equal(doc.querySelector('#regal-offer-availability'), null);
       assert(new URL(variant.image).pathname.startsWith(regal ? '/studio-editions/regal/' : '/studio-editions/'));
     }
   }

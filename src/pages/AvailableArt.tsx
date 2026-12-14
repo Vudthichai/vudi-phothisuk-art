@@ -6,7 +6,7 @@ import './AvailableArt.css';
 import { forestCollection } from '../forest/collection';
 import { ForestPhotograph } from '../forest/ForestPhotograph';
 import { primaryForestImage } from '../forest/types';
-import { StudioEditions } from '../studio/StudioEditions';
+import { RegalStudioPrints, StudioEditions } from '../studio/StudioEditions';
 
 function AvailablePainting({ artwork, collection, featured = false }: { artwork: Artwork; collection: Collection; featured?: boolean }) {
   const path = `/collections/${collection.slug}/${artwork.slug}`;
@@ -30,9 +30,10 @@ export function AvailableArt() {
   return <section className="section page available-art" aria-labelledby="available-title">
     <p className="eyebrow">Original artworks &amp; prints</p>
     <h1 id="available-title">Available Art</h1>
-    <p className="page-intro">Explore Forest & Flowers originals and Studio Edition prints, alongside available paintings from earlier collections.</p>
-    <nav className="available-sections" aria-label="Artwork categories"><a href="#studio-editions">Studio Prints</a><a href="#forest-originals">Original Artworks</a><a href="#earlier-collections">Earlier Collections</a></nav>
+    <p className="page-intro">Explore original paintings and Studio Prints from Forest & Flowers and The Regal Collection.</p>
+    <nav className="available-sections" aria-label="Artwork categories"><a href="#studio-editions">Forest &amp; Flowers Prints</a><a href="#regal-studio-prints">Regal Prints</a><a href="#forest-originals">Original Artworks</a><a href="#earlier-collections">Earlier Collections</a></nav>
     <StudioEditions title="Forest & Flowers — Studio Editions"/>
+    <RegalStudioPrints/>
     <section className="available-forest-originals" id="forest-originals" aria-labelledby="available-forest-title"><h2 id="available-forest-title" className="available-collection-title">Forest &amp; Flowers — Original Artworks</h2><p className="page-intro">Original artwork availability by inquiry.</p><div className="available-grid">{forestCollection.artworks.filter(art => art.availability !== 'not-for-sale').sort((a,b) => forestAvailableOrder.indexOf(a.id) - forestAvailableOrder.indexOf(b.id)).map(art => <article key={art.id} className="available-forest-painting"><Link className="available-image" to={`/collections/forest-and-flowers/${art.slug}/`} aria-label={`Explore original ${art.title}`}><ForestPhotograph image={primaryForestImage(art)} sizes="(max-width:700px) 86vw, 27vw"/></Link><h3><Link to={`/collections/forest-and-flowers/${art.slug}/`}>{art.title}</Link></h3>{art.dimensions && <p>{art.dimensions}</p>}<OriginalPrice artwork={art} className="forest-original-price"/>{studioContributions[art.id]?.appliesTo.includes('original') && <p className="studio-card-giving">{contributionCardLine(studioContributions[art.id])}</p>}<p>Inquire about the original</p></article>)}</div><Link className="text-link" to="/collections/forest-and-flowers/">View Forest &amp; Flowers</Link></section>
     <section className="available-earlier" id="earlier-collections" aria-labelledby="available-earlier-title"><h2 id="available-earlier-title">Earlier Collections</h2>
     {collections.map(collection => {

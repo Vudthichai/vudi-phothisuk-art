@@ -4,14 +4,14 @@ import { contributionCardLine } from './contributions';
 import { Link } from 'react-router-dom';
 import { studioGallery, studioPrimaryImage } from './gallery';
 import { ForestPhotograph } from '../forest/ForestPhotograph';
-import { studioArtwork, studioCollectionBundle, studioEditionFor, studioEditions, studioEditionTerms, studioPrice, studioBase, studioProductPath, studioPrintShopLabel, studioSizes, type StudioEdition } from './editions';
+import { regalStudioEditions, studioArtwork, studioCollectionBundle, studioEditionFor, studioEditions, studioEditionTerms, studioPrice, studioBase, studioProductPath, studioPrintShopLabel, studioSizes, type StudioEdition } from './editions';
 import { StudioCheckout, useStudioCheckout } from './StudioCheckout';
 import './StudioEditions.css';
 
-function PrintStartingPrice({ showStatus = true }: { showStatus?: boolean }) {
-  return <p className="studio-price-status"><span className="studio-price">Starting at {studioPrice(studioEditionTerms.priceCents)}</span>{showStatus && <><span aria-hidden="true">—</span><span className="studio-status">{studioEditionTerms.status}</span></>}</p>;
+function PrintStartingPrice() {
+  return <p className="studio-price-status"><span className="studio-price">Starting at {studioPrice(studioEditionTerms.priceCents)}</span></p>;
 }
-export function EditionCard({ edition, showStatus = true }: { edition: StudioEdition; showStatus?: boolean }) {
+export function EditionCard({ edition }: { edition: StudioEdition }) {
   const artwork = studioArtwork(edition);
   const path = studioProductPath(edition);
   const lifestyle = studioGallery(edition).find(view => view.kind === 'lifestyle');
@@ -19,10 +19,17 @@ export function EditionCard({ edition, showStatus = true }: { edition: StudioEdi
     <Link className={`studio-edition-image${lifestyle ? ' has-lifestyle' : ''}`} to={path} aria-label={`View Studio Print information for ${artwork.title}`}>
       <ForestPhotograph image={studioPrimaryImage(edition)} sizes="(max-width:700px) 86vw, (max-width:1000px) 40vw, 27vw"/>{lifestyle && <span className="studio-card-lifestyle" aria-hidden="true"><ForestPhotograph image={{...lifestyle.image,alt:''}} sizes="(max-width:700px) 86vw, 27vw"/></span>}
     </Link>
-    <div className="studio-edition-copy"><h3 id={`${edition.id}-title`}><Link to={path}>{artwork.title}</Link></h3><p className="studio-card-identification">{studioEditionTerms.label}</p><PrintStartingPrice showStatus={showStatus}/>{edition.contribution && <p className="studio-card-giving">{contributionCardLine(edition.contribution)}</p>}<Link className="text-link studio-shop-link" to={path}>{edition.pendingPrintPreview ? `View ${artwork.title} Studio Print` : studioPrintShopLabel(artwork.title)}</Link></div>
+    <div className="studio-edition-copy"><h3 id={`${edition.id}-title`}><Link to={path}>{artwork.title}</Link></h3><p className="studio-card-identification">{studioEditionTerms.label}</p><PrintStartingPrice/>{edition.contribution && <p className="studio-card-giving">{contributionCardLine(edition.contribution)}</p>}<Link className="text-link studio-shop-link" to={path}>{edition.pendingPrintPreview ? `View ${artwork.title} Studio Print` : studioPrintShopLabel(artwork.title)}</Link></div>
   </article>;
 }
-export function StudioEditions({ title = 'Studio Editions', listingLink = true, showStatus = true }: { title?: string; listingLink?: boolean; showStatus?: boolean }) {
+export function RegalStudioPrints({ title = 'The Regal Collection — Studio Prints' }: { title?: string }) {
+  return <section className="studio-editions studio-regal-listing" id="regal-studio-prints" aria-labelledby="regal-studio-title">
+    <header className="studio-section-intro"><h2 id="regal-studio-title">{title}</h2></header>
+    <div className="studio-editions-grid">{regalStudioEditions.map(edition => <EditionCard key={edition.id} edition={edition}/>)}</div>
+  </section>;
+}
+
+export function StudioEditions({ title = 'Studio Editions', listingLink = true }: { title?: string; listingLink?: boolean }) {
   const access = useStudioCheckout(false);
   const [bundleSize, setBundleSize] = useState('');
   const bundleDialog = useRef<HTMLDialogElement>(null);
@@ -36,7 +43,7 @@ export function StudioEditions({ title = 'Studio Editions', listingLink = true, 
   }
   return <section className="studio-editions" id="studio-editions" aria-labelledby="studio-editions-title">
     <header className="studio-section-intro"><h2 id="studio-editions-title">{title}</h2>{listingLink && <Link className="text-link" to={studioBase + '/'}>{studioEditionTerms.shopLabel}</Link>}</header>
-    <div className="studio-editions-grid">{studioEditions.map(edition => <EditionCard key={edition.id} edition={edition} showStatus={showStatus}/>)}</div>
+    <div className="studio-editions-grid">{studioEditions.map(edition => <EditionCard key={edition.id} edition={edition}/>)}</div>
     <aside className="studio-bundle" aria-labelledby="studio-bundle-title">
       <h3 id="studio-bundle-title">{studioCollectionBundle.title}</h3>
       <div className="studio-bundle-display">
