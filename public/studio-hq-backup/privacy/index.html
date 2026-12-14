@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Privacy policy | Studio HQ Backup</title>
+<style>
+@font-face{font-family:Bodoni;src:url('/fonts/bodoni-moda-regular.ttf');font-display:swap}
+body{margin:0 5%;background:#f7f5ef;color:#28392f;font:17px/1.65 Arial,Helvetica,sans-serif}
+header{padding:32px 0;border-bottom:1px solid #d5d7cd;font:25px Georgia,serif}
+main{max-width:40rem;margin:clamp(32px,7vw,96px) auto}
+h1,h2{font:400 clamp(36px,6vw,60px)/1.12 Bodoni,Didot,Georgia,serif}
+h2{font-size:28px;margin:1.4em 0 .4em}
+a{color:inherit;text-underline-offset:4px;overflow-wrap:anywhere}
+a:focus-visible{outline:3px solid #93643b;outline-offset:4px}
+</style>
+</head>
+<body>
+<header>Vudi Phothisuk Art</header>
+<main>
+<a href="/studio-hq-backup/">Studio HQ Backup</a>
+<h1>Privacy policy</h1>
+<p>This policy covers Studio HQ Backup, the private recovery tool operated by Vudi Phothisuk Art.</p>
+<h2>Google Drive access</h2>
+<p>The owner grants file-specific access (drive.file). This permission allows the app to manage files it creates or that the owner explicitly opens with it. The tool creates encrypted archives and reads them back to verify integrity. It does not scan the rest of Google Drive.</p>
+<h2>Use and protection</h2>
+<p>GitHub Actions runs the backup job. It processes studio records in memory, encrypts them before upload and stores the encrypted files in Google Drive. The owner keeps the recovery key separately. The scheduler uses protected secrets for authorization and receives a short-lived Google access token.</p>
+<p>The job uses file identifiers, sizes, sharing status and encrypted contents to verify storage. Logs can include archive names, times and checksums. The studio does not sell Google user data or use it for advertising or AI training. Its use and transfer of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+<h2>Retention and deletion</h2>
+<p>The studio aims to retain 14 daily, 8 weekly and 12 monthly recovery points, with manual review and a monthly encrypted offline copy. The owner can stop the scheduler, remove stored credentials and <a href="https://myaccount.google.com/connections">revoke Google access</a>. Revoking access leaves existing files in place. The owner can delete them separately from Drive, its trash and offline storage.</p>
+<p>For privacy questions or deletion requests, contact <a href="mailto:vudiphothisukart@gmail.com">vudiphothisukart@gmail.com</a>.</p>
+</main>
+</body>
+</html>
