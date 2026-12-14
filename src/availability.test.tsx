@@ -19,7 +19,7 @@ it('lists exactly the six confirmed available paintings with dimensions, detail 
       continue;
     }
     expect(screen.getByRole('link', {name: `View ${artwork.title}`}).getAttribute('href')).toBe(`/collections/${collection.slug}/${artwork.slug}/`);
-    const card = screen.getByRole('heading', {name: artwork.title}).closest('article')!;
+    const card = cards.find(node => within(node).getByRole('heading').textContent === artwork.title)!;
     expect(within(card).getByText(artwork.dimensions!)).toBeTruthy();
     expect(within(card).getByText(collection.name, {selector: '.eyebrow'})).toBeTruthy();
     expect(within(card).getByRole('link', {name: `Inquire about ${artwork.title}`}).getAttribute('href')).toBe(`mailto:vudiphothisukart@gmail.com?subject=${encodeURIComponent(`Artwork inquiry: ${artwork.title}`)}`);

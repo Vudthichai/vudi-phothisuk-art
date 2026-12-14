@@ -13,3 +13,6 @@
 .regal-intro-copy h1 { font-family: 'Bodoni Moda', Georgia, serif; text-transform: uppercase; }
 .regal-intro-copy .text-link + .text-link { margin-inline-start: 1.25rem; }
 .regal-work-copy h2, .regal-studio-original .artwork-story h1 { font-family: 'Bodoni Moda', Georgia, serif; font-style: italic; }
+
+.regal-print-section { padding-block: 0 clamp(3rem, 7vw, 6rem); }
+.regal-print-section > .studio-editions { margin-top: 0; }

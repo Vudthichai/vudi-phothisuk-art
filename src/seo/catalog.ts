@@ -29,6 +29,7 @@ const printImages = allPrintEditions.map(edition => {
   return { src: image.variants.at(-1)!.src, alt: image.alt };
 });
 const forestPrintImages = printImages.slice(0, studioEditions.length);
+const regalPrintImages = printImages.slice(studioEditions.length);
 const bundleImages = studioCollectionBundle.options.map(({ galleryWallImage }) => ({
   src: galleryWallImage.variants.at(-1)!.src, alt: galleryWallImage.alt,
 }));
@@ -36,7 +37,7 @@ const motherNature = forestCollection.artworks.find(art => art.id === 'mother-na
 const availableImages = [
   ...forestCollection.artworks.filter(art => art.availability !== 'not-for-sale').map(forestImage),
   ...collections.flatMap(collection => collection.artworks.filter(art => art.availability === 'available').map(art => art.image)),
-  ...forestPrintImages,
+  ...printImages,
   bundleImages[0],
 ];
 export const pages: SeoPage[] = [
@@ -79,7 +80,7 @@ for (const collection of collections) {
       images: [art.image], graph: [artwork], legacy: art.sourceUrl ? new URL(art.sourceUrl).pathname : undefined,
     }));
   }
-  pages.push(page(base, collection.name, forest ? 'Explore Vudi Phothisuk’s Forest & Flowers originals and shop individual made-to-order Studio Prints online.' : collection.summary, { images: [...works.map(art => art.image), ...(forest ? [...forestPrintImages, bundleImages[0]] : [])], graph: [{
+  pages.push(page(base, collection.name, forest ? 'Explore Vudi Phothisuk’s Forest & Flowers originals and shop individual made-to-order Studio Prints online.' : collection.slug === 'regal-collection' ? 'Explore The Regal Collection originals and Studio Prints of Sahara, Navy, and Carnations by Vudi Phothisuk.' : collection.summary, { images: [...works.map(art => art.image), ...(forest ? [...forestPrintImages, bundleImages[0]] : collection.slug === 'regal-collection' ? regalPrintImages : [])], graph: [{
     '@type': 'CollectionPage', '@id': absolute(canonicalPath(base)) + '#webpage', url: absolute(canonicalPath(base)), name: collection.name,
     mainEntity: { '@type': 'ItemList', itemListElement: items },
   }] }));
@@ -91,7 +92,7 @@ for (const edition of allPrintEditions) {
   const image = { src: photo.variants.at(-1)!.src, alt: photo.alt };
   const path = studioProductPath(edition);
   const url = absolute(path);
-  const description = `${art.title}, an unsigned, open-edition Studio Print by Vudi Phothisuk. ${studioSizes.map(size => `${size.label} at ${studioPrice(size.priceCents)}`).join(' or ')}. ${edition.pendingPrintPreview ? 'Online ordering is currently unavailable.' : 'Made to order.'}${edition.contribution ? ` ${contributionSummary(edition.contribution)}` : ''}`;
+  const description = `${art.title}, an unsigned, open-edition Studio Print by Vudi Phothisuk. ${studioSizes.map(size => `${size.label} at ${studioPrice(size.priceCents)}`).join(' or ')}. Made to order.${edition.pendingPrintPreview ? ' From The Regal Collection.' : ''}${edition.contribution ? ` ${contributionSummary(edition.contribution)}` : ''}`;
   const groupId = url + '#print';
   const brand = { '@type': 'Brand', name: 'Vudi Phothisuk Art' };
   const source = { '@id': absolute(studioOriginalPath(edition)) + '#artwork' };
@@ -110,7 +111,7 @@ for (const edition of allPrintEditions) {
         height: { '@type': 'QuantitativeValue', value: size.height, unitCode: 'INH' },
         isVariantOf: { '@id': groupId }, isRelatedTo: source,
         // Offer the published price without asserting that live checkout is open.
-        ...(!edition.pendingPrintPreview && { offers: { '@type': 'Offer', url, price: (size.priceCents / 100).toFixed(2), priceCurrency: 'USD', description: studioEditionTerms.status + '.' } }),
+        offers: { '@type': 'Offer', url, price: (size.priceCents / 100).toFixed(2), priceCurrency: 'USD', description: studioEditionTerms.status + '.', ...(edition.pendingPrintPreview && { '@id': url + '#offer-' + size.id }) },
       })),
     }],
   }));

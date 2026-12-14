@@ -51,7 +51,7 @@ it('links listing cards to standalone products and rejects unknown products',()=
 it('places Studio Editions and inquiry-only Forest originals before earlier collections without changing inventory',()=>{
  const {container}=render(<MemoryRouter><AvailableArt/></MemoryRouter>);
  const groups=[...container.querySelector('.available-art')!.children].filter(n=>n.tagName==='SECTION');
- expect(groups.map(n=>n.querySelector('h2')?.textContent)).toEqual(['Forest & Flowers — Studio Editions','Forest & Flowers — Original Artworks','Earlier Collections']);
+ expect(groups.map(n=>n.querySelector('h2')?.textContent)).toEqual(['Forest & Flowers — Studio Editions','The Regal Collection — Studio Prints','Forest & Flowers — Original Artworks','Earlier Collections']);
  expect(container.querySelectorAll('.available-painting')).toHaveLength(6);
  expect(container.querySelectorAll('.available-forest-painting')).toHaveLength(8);
  expect(container.querySelector('.available-forest-originals')?.textContent).toContain('availability by inquiry');
@@ -133,12 +133,13 @@ it('caps Add to cart at ten prints across artworks and sizes with a bulk inquiry
   }
 });
 
-it('shows Regal prices and references without exposing checkout when the Regal gate is off', () => {
-  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({mode: 'live', checkout: true, cart: true})));
+it('shows Regal prices and references without exposing checkout when the Regal gate is off', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({mode: 'live', checkout: true, cart: true}));
   try {
     for (const edition of regalStudioEditions) {
       const view = render(<MemoryRouter initialEntries={[`/studio-editions/${edition.artworkId}/`]}><Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes></MemoryRouter>);
-      expect(screen.getByText('Online ordering is currently unavailable.')).toBeTruthy();
+      expect(screen.queryByText('Online ordering is currently unavailable.')).toBeNull();
+      expect((await screen.findByRole('status')).textContent).toBe('Online ordering is currently unavailable.');
       expect(screen.getByText('Clean Print View')).toBeTruthy();
       expect(screen.getByRole('link', { name: 'View the original painting' }).getAttribute('href')).toBe(`/collections/regal-collection/${edition.artworkId}/`);
       expect(view.container.querySelector('.studio-primary-action, .studio-checkout')).toBeNull();

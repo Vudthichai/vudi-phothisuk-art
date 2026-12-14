@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { StudioProduct } from './studio/StudioStore';
 import { StudioEditions } from './studio/StudioEditions';
-import { studioArtwork, studioEditions, studioProductPath, studioPrintImage } from './studio/editions';
+import { regalStudioEditions, studioArtwork, studioEditions, studioProductPath, studioPrintImage } from './studio/editions';
 import { ExploreStudioCollection } from './studio/ExploreStudioCollection';
 import { additionalStudioViews, studioGallery } from './studio/gallery';
 afterEach(()=>{cleanup();delete additionalStudioViews[studioEditions[0].id];});
@@ -37,4 +37,24 @@ it('supports approved extra gallery views with explicit touch/keyboard controls'
  expect(screen.queryByRole('button',{name:'Framed print'})).toBeNull();
  expect(screen.queryByRole('img',{name:'Approved test fixture'})).toBeNull();
  expect(screen.queryByRole('button',{name:/checkout|buy|cart/i})).toBeNull();
+});
+
+it('switches between approved Regal lifestyle images for the selected size', () => {
+  const edition = regalStudioEditions[0];
+  const print = edition.pendingPrintPreview!;
+  additionalStudioViews[edition.id] = ['9x12', '12x16'].map(size => ({
+    id: 'room-' + size, kind: 'lifestyle', label: 'Room view',
+    image: { ...print, alt: 'Room fixture ' + size },
+    approval: 'artist-approved', verifiedSizeIds: [size],
+  }));
+  try {
+    render(<MemoryRouter initialEntries={['/studio-editions/sahara/']}><Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Room view' }));
+    expect(screen.getByRole('img', { name: 'Room fixture 9x12' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: '12 × 16 inches — $95' }));
+    expect(screen.getByRole('img', { name: 'Room fixture 12x16' })).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Room fixture 9x12' })).toBeNull();
+  } finally {
+    delete additionalStudioViews[edition.id];
+  }
 });
