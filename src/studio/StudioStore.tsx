@@ -45,7 +45,7 @@ function ArtAtScale() {
   </section>;
 }
 export function StudioListing() {
-  const access = useStudioCheckout(false);
+  const { access } = useStudioCheckout(false);
   return <section className="section page studio-store"><nav className="studio-breadcrumbs" aria-label="Studio navigation"><Link to="/available-art/">Available Art</Link><Link to="/collections/forest-and-flowers/">Forest &amp; Flowers</Link><Link to="/collections/regal-collection/">The Regal Collection</Link></nav><h1>Studio Editions</h1><PrintCraft/>{access?.cart && <><ConsolidatedShipping/><StudioCart/></>}<StudioEditions title="Shop individual Studio Prints" listingLink={false}/><RegalStudioPrints/><ArtAtScale/></section>;
 }
 export function StudioProduct() {
@@ -71,7 +71,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
   const image = views[viewIndex].image;
   const [open, setOpen] = useState(false);
   const selected = studioSizes.find(option => option.id === size)!;
-  const access = useStudioCheckout(!edition.pendingPrintPreview);
+  const { access, regalDisabled } = useStudioCheckout(!edition.pendingPrintPreview);
   const { lines, setQuantity } = useStudioCart();
   const [added, setAdded] = useState('');
   const checkoutAvailable = access && (!edition.pendingPrintPreview || access.regal) && (!access.invite || (edition.artworkId === 'mother-nature' && size === '9x12'));
@@ -134,6 +134,7 @@ function Product({ edition }: { edition: NonNullable<ReturnType<typeof studioEdi
         <p className="studio-product-intro">{introduction}</p>
         <StudioGivingSummary edition={edition}/>
         <SizeOptions size={size} onSizeChange={selectSize}/>
+        {edition.pendingPrintPreview && regalDisabled && <p className="studio-framing-note" role="status">Online ordering is currently unavailable.</p>}
         <div className="studio-product-actions">
           {cartAvailable && <>
             <button type="button" className="studio-primary-action" onClick={addToCart}

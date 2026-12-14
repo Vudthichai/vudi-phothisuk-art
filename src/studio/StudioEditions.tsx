@@ -30,7 +30,7 @@ export function RegalStudioPrints({ title = 'The Regal Collection — Studio Pri
 }
 
 export function StudioEditions({ title = 'Studio Editions', listingLink = true }: { title?: string; listingLink?: boolean }) {
-  const access = useStudioCheckout(false);
+  const { access } = useStudioCheckout(false);
   const [bundleSize, setBundleSize] = useState('');
   const bundleDialog = useRef<HTMLDialogElement>(null);
   const option = studioCollectionBundle.options.find(item => item.sizeId === bundleSize) ?? studioCollectionBundle.options[0];

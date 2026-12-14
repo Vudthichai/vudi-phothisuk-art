@@ -33,6 +33,7 @@ function isReview(value: CheckoutReview) {
 export function useStudioCheckout(allowInvite = true, enabled = true) {
   const inviteRef = useRef<string | undefined>(undefined);
   const [access, setAccess] = useState<{ invite?: string; bundles?: boolean; cart?: boolean; regal?: boolean } | null>(null);
+  const [regalDisabled, setRegalDisabled] = useState(false);
   useEffect(() => {
     if (!enabled) return;
     const fragment = allowInvite ? /^#studio-test=([a-f0-9]{64})$/.exec(window.location.hash)?.[1] : undefined;
@@ -46,6 +47,10 @@ export function useStudioCheckout(allowInvite = true, enabled = true) {
       .then(async response => {
         if (!response.ok) return;
         const result = await response.json();
+        if (request.signal.aborted) return;
+        // The live status endpoint omits the Regal flag when that gate is closed.
+        setRegalDisabled(result.checkout === false ||
+          (result.checkout === true && result.mode === 'live' && (result.regal === false || result.regal === undefined)));
         if (result.checkout === true && (result.mode === 'live' || (result.mode === 'live-test' && invite))) {
           setAccess(result.mode === 'live-test' ? { invite } : { bundles: result.bundles === true, cart: result.cart === true, regal: result.regal === true });
         }
@@ -53,7 +58,7 @@ export function useStudioCheckout(allowInvite = true, enabled = true) {
       .catch(() => {});
     return () => request.abort();
   }, [allowInvite, enabled]);
-  return access;
+  return { access, regalDisabled };
 }
 
 export function StudioCheckout({ artwork, title, size, invite, bundleTitles, cart }: { artwork: string; title: string; size: StudioSize; invite?: string; bundleTitles?: string[]; cart?: CartLine[] }) {

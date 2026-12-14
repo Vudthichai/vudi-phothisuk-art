@@ -133,12 +133,13 @@ it('caps Add to cart at ten prints across artworks and sizes with a bulk inquiry
   }
 });
 
-it('shows Regal prices and references without exposing checkout when the Regal gate is off', () => {
-  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({mode: 'live', checkout: true, cart: true})));
+it('shows Regal prices and references without exposing checkout when the Regal gate is off', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({mode: 'live', checkout: true, cart: true}));
   try {
     for (const edition of regalStudioEditions) {
       const view = render(<MemoryRouter initialEntries={[`/studio-editions/${edition.artworkId}/`]}><Routes><Route path="/studio-editions/:productSlug" element={<StudioProduct/>}/></Routes></MemoryRouter>);
       expect(screen.queryByText('Online ordering is currently unavailable.')).toBeNull();
+      expect((await screen.findByRole('status')).textContent).toBe('Online ordering is currently unavailable.');
       expect(screen.getByText('Clean Print View')).toBeTruthy();
       expect(screen.getByRole('link', { name: 'View the original painting' }).getAttribute('href')).toBe(`/collections/regal-collection/${edition.artworkId}/`);
       expect(view.container.querySelector('.studio-primary-action, .studio-checkout')).toBeNull();
