@@ -1,0 +1,122 @@
+{
+  "sahara": {
+    "9x12": {
+      "id": "regal-sahara-lifestyle-9x12",
+      "role": "room",
+      "alt": "Sahara Studio Print, 9 × 12 inches, shown framed in a room",
+      "variants": [
+        {
+          "key": "480",
+          "src": "/studio-editions/regal/sahara-lifestyle-9x12-480.webp",
+          "width": 480,
+          "height": 600
+        },
+        {
+          "key": "1122",
+          "src": "/studio-editions/regal/sahara-lifestyle-9x12-1122.webp",
+          "width": 1122,
+          "height": 1402
+        }
+      ]
+    },
+    "12x16": {
+      "id": "regal-sahara-lifestyle-12x16",
+      "role": "room",
+      "alt": "Sahara Studio Print, 12 × 16 inches, shown framed in a room",
+      "variants": [
+        {
+          "key": "480",
+          "src": "/studio-editions/regal/sahara-lifestyle-12x16-480.webp",
+          "width": 480,
+          "height": 600
+        },
+        {
+          "key": "1122",
+          "src": "/studio-editions/regal/sahara-lifestyle-12x16-1122.webp",
+          "width": 1122,
+          "height": 1402
+        }
+      ]
+    }
+  },
+  "navy": {
+    "9x12": {
+      "id": "regal-navy-lifestyle-9x12",
+      "role": "room",
+      "alt": "Navy Studio Print, 9 × 12 inches, shown framed in a room",
+      "variants": [
+        {
+          "key": "480",
+          "src": "/studio-editions/regal/navy-lifestyle-9x12-480.webp",
+          "width": 480,
+          "height": 600
+        },
+        {
+          "key": "1122",
+          "src": "/studio-editions/regal/navy-lifestyle-9x12-1122.webp",
+          "width": 1122,
+          "height": 1402
+        }
+      ]
+    },
+    "12x16": {
+      "id": "regal-navy-lifestyle-12x16",
+      "role": "room",
+      "alt": "Navy Studio Print, 12 × 16 inches, shown framed in a room",
+      "variants": [
+        {
+          "key": "480",
+          "src": "/studio-editions/regal/navy-lifestyle-12x16-480.webp",
+          "width": 480,
+          "height": 600
+        },
+        {
+          "key": "1122",
+          "src": "/studio-editions/regal/navy-lifestyle-12x16-1122.webp",
+          "width": 1122,
+          "height": 1402
+        }
+      ]
+    }
+  },
+  "carnations": {
+    "9x12": {
+      "id": "regal-carnations-lifestyle-9x12",
+      "role": "room",
+      "alt": "Carnations Studio Print, 9 × 12 inches, shown framed in a room",
+      "variants": [
+        {
+          "key": "480",
+          "src": "/studio-editions/regal/carnations-lifestyle-9x12-480.webp",
+          "width": 480,
+          "height": 600
+        },
+        {
+          "key": "1122",
+          "src": "/studio-editions/regal/carnations-lifestyle-9x12-1122.webp",
+          "width": 1122,
+          "height": 1402
+        }
+      ]
+    },
+    "12x16": {
+      "id": "regal-carnations-lifestyle-12x16",
+      "role": "room",
+      "alt": "Carnations Studio Print, 12 × 16 inches, shown framed in a room",
+      "variants": [
+        {
+          "key": "480",
+          "src": "/studio-editions/regal/carnations-lifestyle-12x16-480.webp",
+          "width": 480,
+          "height": 600
+        },
+        {
+          "key": "1122",
+          "src": "/studio-editions/regal/carnations-lifestyle-12x16-1122.webp",
+          "width": 1122,
+          "height": 1402
+        }
+      ]
+    }
+  }
+}
