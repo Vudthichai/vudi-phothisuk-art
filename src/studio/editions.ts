@@ -68,9 +68,9 @@ export const studioCollectionBundle = {
     const retailValueCents = size.priceCents * bundleEditions.length;
     const galleryWallImage: ForestImage = {
       id: `forest-collection-${size.id}-wall`, role: 'room',
-      alt: `Five Forest & Flowers ${size.label} Studio Prints shown in frames above a walnut sideboard.`,
-      variants: [{ width: 640, height: 360 }, { width: 1280, height: 720 }].map(({ width, height }) => ({
-        key: String(width), src: `/studio-editions/bundles/${size.id}-brass-globe-${width}.webp`, width, height,
+      alt: `Five Forest & Flowers Studio Prints, ${size.label}, shown framed above a wooden sideboard in a sunlit living room.`,
+      variants: [{ width: 640, height: 800 }, { width: 1280, height: 1600 }].map(({ width, height }) => ({
+        key: String(width), src: `/studio-editions/bundles/${size.id}-final-clean-${width}.webp`, width, height,
       })),
     };
     return {
